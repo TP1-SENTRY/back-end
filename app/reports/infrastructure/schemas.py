@@ -1,0 +1,33 @@
+from pydantic import BaseModel, Field
+from typing import Optional
+
+
+class ReportCreateSchema(BaseModel):
+    weapon_type: str
+    timestamp: str
+    location: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    image_url: Optional[str] = None
+    reported_by: Optional[str] = None
+
+
+class ReportUpdateSchema(BaseModel):
+    status: Optional[str] = None
+    assigned_to: Optional[str] = None
+
+
+class ReportReadSchema(BaseModel):
+    id: str
+    weapon_type: str
+    status: str
+    timestamp: str
+    location: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    image_url: Optional[str] = None
+    reported_by: Optional[str] = None
+    assigned_to: Optional[str] = None
+
+    class Config:
+        orm_mode = True
