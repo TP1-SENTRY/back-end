@@ -1,0 +1,41 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from app.core.config import Settings
+from app.core.database import engine, Base, get_session
+
+# Import routers
+from app.users.infrastructure.controllers import router as users_router
+from app.reports.infrastructure.controllers import router as reports_router
+from app.cameras.infrastructure.controllers import router as cameras_router
+from app.maps.infrastructure.controllers import router as maps_router
+from app.analytics.infrastructure.controllers import router as analytics_router
+
+settings = Settings()
+
+app = FastAPI(title="Sentry - Weapon Detection Backend", version="0.1.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Include module routers
+app.include_router(users_router, prefix="/users", tags=["users"])
+app.include_router(reports_router, prefix="/reports", tags=["reports"])
+app.include_router(cameras_router, prefix="/cameras", tags=["cameras"])
+app.include_router(maps_router, prefix="/maps", tags=["maps"])
+app.include_router(analytics_router, prefix="/analytics", tags=["analytics"])
+
+
+@app.on_event("startup")
+async def on_startup():
+    # Create DB tables
+    Base.metadata.create_all(bind=engine)
+
+
+@app.get("/health")
+async def health():
+    return {"status": "ok", "app": "sentry-backend", "env": settings.env}

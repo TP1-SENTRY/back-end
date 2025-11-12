@@ -1,0 +1,1 @@
+# Cameras application placeholder
