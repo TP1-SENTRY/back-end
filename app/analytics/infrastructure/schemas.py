@@ -24,4 +24,4 @@ class AnalyticsReadSchema(BaseModel):
     avg_response_time: float
 
     class Config:
-        orm_mode = True
+        from_attributes = True
