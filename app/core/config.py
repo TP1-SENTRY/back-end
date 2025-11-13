@@ -10,6 +10,9 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60
     # Optional path to Firebase service account JSON for verifying ID tokens
     firebase_service_account: str | None = None
+    # Optional Firebase project id used to validate ID token audience/issuer when
+    # not using a service account. Set this to your Firebase project id.
+    firebase_project_id: str | None = None
 
     class Config:
         env_file = ".env"

@@ -1,6 +1,10 @@
 from sqlalchemy.orm import Session
 from app.notifications.infrastructure import models as notif_models
-from app.notifications.infrastructure.schemas import NotificationCreateSchema
+from app.notifications.infrastructure.schemas import (
+    NotificationCreateSchema,
+    DeviceTokenRegisterSchema,
+)
+from app.users.infrastructure.models import UserModel
 from firebase_admin import messaging
 from app.core.security import _init_firebase
 from typing import Optional
@@ -65,3 +69,44 @@ class NotificationService:
         # messaging.send may raise exceptions if firebase not configured
         res = messaging.send(message)
         return res
+
+    # === Device Token Management ===
+    def register_device_token(self, payload: DeviceTokenRegisterSchema, user_email: str):
+        # Find user
+        user = self.db.query(UserModel).filter(UserModel.email == user_email).first()
+        if not user:
+            return None
+        # Check existing token
+        existing = (
+            self.db.query(notif_models.DeviceTokenModel)
+            .filter(notif_models.DeviceTokenModel.token == payload.token)
+            .first()
+        )
+        if existing:
+            # Optionally update platform / updated_at
+            if payload.platform:
+                existing.platform = payload.platform
+            self.db.add(existing)
+            self.db.commit()
+            self.db.refresh(existing)
+            return existing
+        # Create new
+        new_dt = notif_models.DeviceTokenModel(
+            user_id=user.id,
+            token=payload.token,
+            platform=payload.platform,
+        )
+        self.db.add(new_dt)
+        self.db.commit()
+        self.db.refresh(new_dt)
+        return new_dt
+
+    def list_device_tokens(self, user_email: str):
+        user = self.db.query(UserModel).filter(UserModel.email == user_email).first()
+        if not user:
+            return []
+        return (
+            self.db.query(notif_models.DeviceTokenModel)
+            .filter(notif_models.DeviceTokenModel.user_id == user.id)
+            .all()
+        )
