@@ -1,9 +1,18 @@
 from fastapi import APIRouter, Depends, HTTPException
+from app.users.infrastructure.models import UserModel
+from app.users.domain.enums import UserRole
+from datetime import datetime
 from typing import List
 from app.core.database import get_session
 from sqlalchemy.orm import Session
-from app.notifications.infrastructure.schemas import NotificationCreateSchema, NotificationReadSchema
+from app.notifications.infrastructure.schemas import (
+    NotificationCreateSchema,
+    NotificationReadSchema,
+    DeviceTokenRegisterSchema,
+    DeviceTokenReadSchema,
+)
 from app.notifications.application.services import NotificationService
+from app.core.security import get_current_user_from_firebase
 
 router = APIRouter()
 
@@ -44,3 +53,41 @@ def delete_notification(notification_id: int, service: NotificationService = Dep
     if not ok:
         raise HTTPException(status_code=404, detail="Notification not found")
     return {"deleted": True}
+
+
+# === Device Token Endpoints ===
+@router.post("/register-device-token", response_model=DeviceTokenReadSchema)
+def register_device_token(
+    payload: DeviceTokenRegisterSchema,
+    service: NotificationService = Depends(get_notification_service),
+    firebase_user=Depends(get_current_user_from_firebase),
+):
+    email = firebase_user.get("email")
+    if not email:
+        raise HTTPException(status_code=400, detail="No email in Firebase token")
+    dt = service.register_device_token(payload, email)
+    if not dt:
+        # If user does not exist yet, create a default user for this gmail account
+        db = service.db
+        user = db.query(UserModel).filter(UserModel.email == email).first()
+        if not user:
+            user = UserModel(email=email, full_name=firebase_user.get('name') or '', role=UserRole.SECURITY.value, created_at=datetime.utcnow())
+            db.add(user)
+            db.commit()
+            db.refresh(user)
+        # Retry registering the device token
+        dt = service.register_device_token(payload, email)
+        if not dt:
+            raise HTTPException(status_code=500, detail="Failed to register device token")
+    return dt
+
+
+@router.get("/device-tokens", response_model=List[DeviceTokenReadSchema])
+def list_device_tokens(
+    service: NotificationService = Depends(get_notification_service),
+    firebase_user=Depends(get_current_user_from_firebase),
+):
+    email = firebase_user.get("email")
+    if not email:
+        raise HTTPException(status_code=400, detail="No email in Firebase token")
+    return service.list_device_tokens(email)
