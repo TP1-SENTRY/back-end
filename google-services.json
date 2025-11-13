@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "293537770455",
+    "project_id": "sentry-mobile-57575",
+    "storage_bucket": "sentry-mobile-57575.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:293537770455:android:9fe1cdc2b4f780ae8b7992",
+        "android_client_info": {
+          "package_name": "com.example.sentry_v2"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "293537770455-194e6cqt92bral4voe4fq139jhgrsc3v.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.sentry_v2",
+            "certificate_hash": "475c53616df257a4e5cc18745153bc7915928dcd"
+          }
+        },
+        {
+          "client_id": "293537770455-huc948eeka8opu987ata5ko1i56fnae1.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD1m92ICcmuw5NhYHSLGtpYeJD7kDb7Q3M"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "293537770455-huc948eeka8opu987ata5ko1i56fnae1.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "293537770455-oqr27kaprd81cqercr2df5ivo19danvk.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.sentryV2"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

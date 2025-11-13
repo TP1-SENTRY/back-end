@@ -28,4 +28,4 @@ class MapReadSchema(BaseModel):
     type: MapType
 
     class Config:
-        orm_mode = True
+        from_attributes = True

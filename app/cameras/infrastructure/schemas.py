@@ -31,4 +31,4 @@ class CameraReadSchema(BaseModel):
     stream_url: Optional[str] = None
 
     class Config:
-        orm_mode = True
+        from_attributes = True

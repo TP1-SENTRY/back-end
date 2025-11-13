@@ -9,6 +9,7 @@ from app.reports.infrastructure.controllers import router as reports_router
 from app.cameras.infrastructure.controllers import router as cameras_router
 from app.maps.infrastructure.controllers import router as maps_router
 from app.analytics.infrastructure.controllers import router as analytics_router
+from app.notifications.infrastructure.controllers import router as notifications_router
 
 settings = Settings()
 
@@ -28,6 +29,7 @@ app.include_router(reports_router, prefix="/reports", tags=["reports"])
 app.include_router(cameras_router, prefix="/cameras", tags=["cameras"])
 app.include_router(maps_router, prefix="/maps", tags=["maps"])
 app.include_router(analytics_router, prefix="/analytics", tags=["analytics"])
+app.include_router(notifications_router, prefix="/notifications", tags=["notifications"])
 
 
 @app.on_event("startup")
