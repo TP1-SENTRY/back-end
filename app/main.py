@@ -11,6 +11,9 @@ from app.maps.infrastructure.controllers import router as maps_router
 from app.analytics.infrastructure.controllers import router as analytics_router
 from app.notifications.infrastructure.controllers import router as notifications_router
 from app.auth.controllers import router as auth_router
+from app.uploads.controllers import router as uploads_router
+from fastapi.staticfiles import StaticFiles
+import os
 
 settings = Settings()
 
@@ -32,6 +35,13 @@ app.include_router(maps_router, prefix="/maps", tags=["maps"])
 app.include_router(analytics_router, prefix="/analytics", tags=["analytics"])
 app.include_router(notifications_router, prefix="/notifications", tags=["notifications"])
 app.include_router(auth_router)
+app.include_router(uploads_router, prefix="/uploads", tags=["uploads"])
+
+# Serve uploaded files from ./uploads at /uploads/static/
+uploads_path = "uploads"
+if not os.path.exists(uploads_path):
+    os.makedirs(uploads_path, exist_ok=True)
+app.mount("/uploads/static", StaticFiles(directory=uploads_path), name="uploads_static")
 
 
 @app.on_event("startup")
