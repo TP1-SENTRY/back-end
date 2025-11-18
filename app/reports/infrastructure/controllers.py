@@ -23,6 +23,9 @@ def create_report(
     service: ReportService = Depends(get_report_service),
 ):
     # current_user contains decoded Firebase token claims, e.g. current_user['uid']
+    # Prefer to record the human-readable name of the reporter if available
+    reporter_name = current_user.get('name') or current_user.get('email') or current_user.get('uid')
+
     report = Report(
         title=payload.title,
         description=payload.description,
@@ -32,7 +35,7 @@ def create_report(
         latitude=payload.latitude,
         longitude=payload.longitude,
         image_url=payload.image_url,
-        reported_by=current_user.get('uid'),
+        reported_by=reporter_name,
     )
     created = service.create_report(report)
 
