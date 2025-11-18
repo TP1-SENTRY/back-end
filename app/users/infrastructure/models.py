@@ -10,7 +10,7 @@ class UserModel(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     full_name = Column(String, nullable=False)
     email = Column(String, nullable=False, unique=True)
-    role = Column(String, nullable=False)
+    role = Column(String, nullable=True)
     phone_number = Column(String, nullable=True)
     location = Column(String, nullable=True)
     notifications_enabled = Column(Boolean, default=True)

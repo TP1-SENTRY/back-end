@@ -11,6 +11,8 @@ class ReportService:
     def create_report(self, report: Report):
         db_model = report_models.ReportModel(
             id=report.id,
+            title=report.title,
+            description=report.description,
             weapon_type=report.weapon_type,
             status=report.status,
             timestamp=report.timestamp,

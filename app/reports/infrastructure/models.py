@@ -11,10 +11,15 @@ def gen_uuid():
 class ReportModel(Base):
     __tablename__ = "reports"
 
+    # Title and description added for mobile app
+    title = Column(String, nullable=True)
+    description = Column(String, nullable=True)
+
     id = Column(String, primary_key=True, default=gen_uuid)
     weapon_type = Column(String, nullable=False)
     status = Column(String, nullable=False, default="PENDING")
-    timestamp = Column(String, nullable=False, default=str(datetime.utcnow()))
+    # Use a callable so the default is evaluated at insert time
+    timestamp = Column(String, nullable=False, default=lambda: str(datetime.utcnow()))
     location = Column(String, nullable=True)
     latitude = Column(Float, nullable=True)
     longitude = Column(Float, nullable=True)

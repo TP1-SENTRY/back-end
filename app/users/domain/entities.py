@@ -8,13 +8,13 @@ class User:
     id: Optional[int]
     full_name: str
     email: str
-    role: str
+    role: Optional[str]
     phone_number: Optional[str] = None
     location: Optional[str] = None
     notifications_enabled: bool = True
     profile_image_url: Optional[str] = None
 
-    def __init__(self, full_name: str, email: str, role: str, id: Optional[int] = None, **kwargs):
+    def __init__(self, full_name: str, email: str, role: Optional[str] = None, id: Optional[int] = None, **kwargs):
         self.id = id
         self.full_name = full_name
         self.email = email

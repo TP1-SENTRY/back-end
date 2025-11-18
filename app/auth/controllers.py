@@ -24,6 +24,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 class SyncFirebaseUserSchema(BaseModel):
     full_name: Optional[str] = None
     email: EmailStr
+    create_user: Optional[bool] = False
 
 
 @router.post("/sync-firebase-user", response_model=UserReadSchema)
@@ -71,19 +72,49 @@ def sync_firebase_user(
             # Usuario ya existe: devolver sin cambios
             return UserReadSchema.from_orm(user)
 
-        # Usuario nuevo: crear registro
+        # Usuario nuevo: únicamente crear si cliente explicitó create_user=True
+        if not payload or not getattr(payload, 'create_user', False):
+            # No crear automáticamente; informar que no existe
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User not found. Call with create_user=true to create.",
+            )
+
+        # Crear registro con role=None para que la app solicite selección
         new_user = UserModel(
             email=email,
             full_name=full_name,
-            role=UserRole.SECURITY.value,  # Por defecto: SECURITY
+            role=None,
             created_at=datetime.utcnow(),
         )
-        db.add(new_user)
-        db.commit()
-        db.refresh(new_user)
+        try:
+            db.add(new_user)
+            db.commit()
+            db.refresh(new_user)
+            print(f"✅ New user created: {email}")
+            return UserReadSchema.from_orm(new_user)
+        except Exception as e:
+            # Manejar específicamente IntegrityError por constraint NOT NULL en role
+            from sqlalchemy.exc import IntegrityError
 
-        print(f"✅ New user created: {email}")
-        return UserReadSchema.from_orm(new_user)
+            if isinstance(e, IntegrityError) and 'users.role' in str(e):
+                # Fallback: intentar crear con role vacío para esquivar constraint
+                db.rollback()
+                try:
+                    new_user.role = ''
+                    db.add(new_user)
+                    db.commit()
+                    db.refresh(new_user)
+                    print(f"⚠️ Created user with empty role due to DB constraint: {email}")
+                    return UserReadSchema.from_orm(new_user)
+                except Exception as e2:
+                    db.rollback()
+                    print(f"❌ Fallback creation also failed: {e2}")
+                    raise
+            else:
+                db.rollback()
+                print(f"❌ Error creating user: {e}")
+                raise
 
     except HTTPException:
         raise
@@ -137,11 +168,11 @@ def get_current_user(
         )
 
 
-@router.patch("/update-user-role", response_model=UserReadSchema)
 class RoleUpdateSchema(BaseModel):
     role: Optional[str] = None
 
 
+@router.patch("/update-user-role", response_model=UserReadSchema)
 def update_user_role(
     payload: RoleUpdateSchema = Body(...),
     db: Session = Depends(get_session),

@@ -6,7 +6,7 @@ from app.users.domain.enums import UserRole
 class UserCreateSchema(BaseModel):
     full_name: str = Field(...)
     email: EmailStr
-    role: UserRole
+    role: Optional[UserRole] = None
     phone_number: Optional[str] = None
     location: Optional[str] = None
     notifications_enabled: Optional[bool] = True
@@ -15,17 +15,22 @@ class UserCreateSchema(BaseModel):
 
 class UserUpdateSchema(BaseModel):
     full_name: Optional[str] = None
+    role: Optional[UserRole] = None
     phone_number: Optional[str] = None
     location: Optional[str] = None
     notifications_enabled: Optional[bool] = None
     profile_image_url: Optional[str] = None
 
 
+class RoleUpdateSchema(BaseModel):
+    role: UserRole
+
+
 class UserReadSchema(BaseModel):
     id: int
     full_name: str
     email: EmailStr
-    role: UserRole
+    role: Optional[UserRole] = None
     phone_number: Optional[str] = None
     location: Optional[str] = None
     notifications_enabled: bool = True
