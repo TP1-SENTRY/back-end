@@ -6,8 +6,10 @@ from typing import Optional
 @dataclass
 class Report(TimestampedEntity):
     weapon_type: str
-    status: str
-    timestamp: str
+    status: str = "PENDING"
+    timestamp: str = ""
+    title: Optional[str] = None
+    description: Optional[str] = None
     location: Optional[str] = None
     latitude: Optional[float] = None
     longitude: Optional[float] = None
@@ -17,6 +19,8 @@ class Report(TimestampedEntity):
 
     def __init__(self, weapon_type: str, status: str = "PENDING", timestamp: str = "", **kwargs):
         super().__init__(kwargs.get("id"))
+        self.title = kwargs.get("title")
+        self.description = kwargs.get("description")
         self.weapon_type = weapon_type
         self.status = status
         self.timestamp = timestamp

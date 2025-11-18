@@ -65,6 +65,8 @@ def seed_reports(session):
     fixed = [
         {
             "id": "rpt-1",
+            "title": "Asalto en calle",
+            "description": "Persona reportó un asalto cerca de la entrada principal.",
             "weapon_type": "AK-47",
             "status": "PENDING",
             "timestamp": str(datetime.utcnow()),
@@ -77,6 +79,8 @@ def seed_reports(session):
         },
         {
             "id": "rpt-2",
+            "title": "Disparo reportado",
+            "description": "Vecinos escucharon disparos en la cuadra.",
             "weapon_type": "MP5",
             "status": "RESOLVED",
             "timestamp": str(datetime.utcnow()),
@@ -89,6 +93,8 @@ def seed_reports(session):
         },
         {
             "id": "rpt-3",
+            "title": "Robo en tienda",
+            "description": "Robo a mano armada dentro de tienda de conveniencia.",
             "weapon_type": "M24",
             "status": "PENDING",
             "timestamp": str(datetime.utcnow()),
@@ -101,6 +107,8 @@ def seed_reports(session):
         },
         {
             "id": "rpt-4",
+            "title": "Persona con arma",
+            "description": "Se vio a una persona portando un arma en la calle.",
             "weapon_type": "Glock",
             "status": "IN_PROGRESS",
             "timestamp": str(datetime.utcnow()),
@@ -118,6 +126,8 @@ def seed_reports(session):
         objs.append(
             ReportModel(
                 id=r.get('id'),
+                title=r.get('title'),
+                description=r.get('description'),
                 weapon_type=r.get('weapon_type'),
                 status=r.get('status'),
                 timestamp=r.get('timestamp'),

@@ -3,6 +3,8 @@ from typing import Optional
 
 
 class ReportCreateSchema(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
     weapon_type: str
     timestamp: str
     location: Optional[str] = None
@@ -13,12 +15,16 @@ class ReportCreateSchema(BaseModel):
 
 
 class ReportUpdateSchema(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
     status: Optional[str] = None
     assigned_to: Optional[str] = None
 
 
 class ReportReadSchema(BaseModel):
     id: str
+    title: Optional[str] = None
+    description: Optional[str] = None
     weapon_type: str
     status: str
     timestamp: str

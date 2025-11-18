@@ -24,6 +24,8 @@ def create_report(
 ):
     # current_user contains decoded Firebase token claims, e.g. current_user['uid']
     report = Report(
+        title=payload.title,
+        description=payload.description,
         weapon_type=payload.weapon_type,
         timestamp=payload.timestamp,
         location=payload.location,
