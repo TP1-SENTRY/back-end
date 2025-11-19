@@ -95,3 +95,6 @@ python -m venv .venv
 ```
 
 Authors:
+- **Julio Elsner DLTU** y **Sandro FourFive(45) Alarcón Rondón**
+- **Elio Navarrete**
+- Organization: **Universidad Peruana de Ciencias Aplicadas (UPC)**
