@@ -2,7 +2,12 @@
 
 This repository contains a starter backend for Sentry, a weapon-detection system. It uses FastAPI, SQLAlchemy and Pydantic v2 with a Domain/Infrastructure structure.
 
-Quick start
+## Quick start
+
+#### First to authorize scripts on terminal run: 
+```powershell
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+```
 
 1. Create a virtual environment and activate it (Windows PowerShell):
 
@@ -64,3 +69,29 @@ FirebaseMessaging.onMessage.listen((RemoteMessage message) {
 Notes
 - This scaffold provides fully working CRUD for Users and Reports implemented with SQLAlchemy models and FastAPI routers.
 - Other modules (cameras, maps, analytics) are placeholders to be implemented following the same pattern.
+
+
+## Error handling while Installing dependencies
+
+1. Delete corrupt .venv
+
+```powershell
+Remove-Item -Recurse -Force .venv
+```
+
+2. Create a new virtual environment
+```powershell
+python -m venv .venv
+```
+
+3. Activate virtual environment [3]
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+4. Finally install dependencies [2]
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+Authors:
