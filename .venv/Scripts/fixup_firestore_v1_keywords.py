@@ -1,4 +1,4 @@
-#!C:\Users\beren\OneDrive\Documentos\2025\Sentry_Back\.venv\Scripts\python.exe
+#!C:\Users\User\Documents\TESIS TP1\back-end\.venv\Scripts\python.exe
 # -*- coding: utf-8 -*-
 # Copyright 2025 Google LLC
 #
