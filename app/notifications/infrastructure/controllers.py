@@ -55,6 +55,13 @@ def delete_notification(notification_id: int, service: NotificationService = Dep
     return {"deleted": True}
 
 
+@router.delete("/")
+def clear_notifications(service: NotificationService = Depends(get_notification_service)):
+    """Delete all notifications. Intended for admin or local use (no per-user scoping currently)."""
+    deleted = service.delete_all()
+    return {"deleted": True, "count": deleted}
+
+
 # === Device Token Endpoints ===
 @router.post("/register-device-token", response_model=DeviceTokenReadSchema)
 def register_device_token(

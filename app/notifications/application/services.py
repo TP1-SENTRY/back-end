@@ -54,6 +54,12 @@ class NotificationService:
         self.db.commit()
         return True
 
+    def delete_all(self):
+        # Delete all notifications (use with caution)
+        deleted = self.db.query(notif_models.NotificationModel).delete()
+        self.db.commit()
+        return deleted
+
     def send_topic_notification(self, topic: str, title: str, body: str, data: Optional[dict] = None):
         # Build message and send via Firebase Cloud Messaging to a topic
         try:

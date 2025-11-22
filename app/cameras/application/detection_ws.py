@@ -11,9 +11,30 @@ from app.core.database import SessionLocal
 from app.reports.application.services import ReportService
 from app.notifications.application.services import NotificationService
 
-MODEL_PATH = r"app/cameras/model/best.pt"
+# Model selection: prefer `best1.pt` if present (user-provided), fallback to `best.pt`
+MODEL_PATH = None
+_candidate1 = r"app/cameras/model/best1.pt"
+_candidate2 = r"app/cameras/model/best.pt"
+if os.path.exists(_candidate1):
+    MODEL_PATH = _candidate1
+elif os.path.exists(_candidate2):
+    MODEL_PATH = _candidate2
+else:
+    MODEL_PATH = _candidate2  # still set to default path; get_model() will check existence
 
 model = None
+
+# Load a face detector to suppress false positives where the model fires on faces
+try:
+    FACE_CASCADE = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+    if FACE_CASCADE.empty():
+        FACE_CASCADE = None
+        print('⚠️ Warning: failed to load Haar cascade for face detection')
+    else:
+        print('✔ Face cascade loaded for face-suppression of detections')
+except Exception as e:
+    FACE_CASCADE = None
+    print('⚠️ Exception loading face cascade:', e)
 
 def get_model():
     """Lazily load the YOLO model. Returns the model or None on failure."""
@@ -43,12 +64,55 @@ def get_model():
 # Confidence threshold used for inference (lower for debugging, raise for production)
 CONF_THRESHOLD = 0.15
 
+# Minimum confidence to consider a weapon detection valid for alerts/reports
+WEAPON_MIN_CONF = 0.4
+
 # Simple keyword matcher for weapon classes; tweak to your model labels
 # Added English + common Spanish labels for robustness during testing
 WEAPON_KEYWORDS = [
-    "gun", "pistol", "rifle", "ak", "glock", "weapon", "knife",
-    "pistola", "rifle", "arma", "cuchillo", "revolver",
+    # Model only detects 'knife' and 'gun' — restrict keywords to these two
+    "gun",
+    "knife",
 ]
+
+# Map possible model label names / synonyms to canonical labels used by the app
+LABEL_MAP = {
+    'gun': 'gun',
+    'pistol': 'gun',
+    'pistola': 'gun',
+    'rifle': 'gun',
+    'ak': 'gun',
+    'glock': 'gun',
+    'weapon': 'gun',
+    'knife': 'knife',
+    'cuchillo': 'knife',
+    'revolver': 'gun',
+}
+
+
+def canonical_label(name: str) -> str:
+    """Return canonical label ('gun'|'knife' or original lowercased)"""
+    if not name:
+        return name
+    n = name.lower()
+    return LABEL_MAP.get(n, n)
+
+
+def _bbox_overlap(a, b):
+    """Return intersection area / area(a). a and b are [x1,y1,x2,y2]"""
+    ax1, ay1, ax2, ay2 = a
+    bx1, by1, bx2, by2 = b
+    ix1 = max(ax1, bx1)
+    iy1 = max(ay1, by1)
+    ix2 = min(ax2, bx2)
+    iy2 = min(ay2, by2)
+    if ix2 <= ix1 or iy2 <= iy1:
+        return 0.0
+    inter = (ix2 - ix1) * (iy2 - iy1)
+    a_area = max(0.0, (ax2 - ax1)) * max(0.0, (ay2 - ay1))
+    if a_area <= 0:
+        return 0.0
+    return inter / a_area
 # Throttle alerts per camera (seconds)
 ALERT_THROTTLE_SECONDS = 30
 # In-memory last alert times per camera IP
@@ -133,9 +197,11 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
                         conf = float(box.conf[0])
                         # guard for names
                         name = _m.names[cls] if hasattr(_m, 'names') and cls in _m.names else str(cls)
+                        canon = canonical_label(str(name))
                         detections.append({
                             "bbox": [x1, y1, x2, y2],
                             "class": name,
+                            "label": canon,
                             "score": round(conf, 3)
                         })
                 except Exception as e:
@@ -172,19 +238,50 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
             except Exception as e:
                 print("Warning saving sample frame:", e)
 
+            # Face-suppression: if we can detect faces, drop weapon detections that overlap faces
+            if FACE_CASCADE is not None and len(detections) > 0:
+                try:
+                    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                    faces = FACE_CASCADE.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(30, 30))
+                    face_bboxes = []
+                    for (fx, fy, fwf, fhf) in faces:
+                        face_bboxes.append([float(fx), float(fy), float(fx + fwf), float(fy + fhf)])
+                    # filter out detections that overlap a face by >30%
+                    filtered = []
+                    for d in detections:
+                        try:
+                            bb = list(map(float, d.get('bbox', [0,0,0,0])))
+                            overlap = 0.0
+                            for fb in face_bboxes:
+                                overlap = max(overlap, _bbox_overlap(bb, fb))
+                            if overlap < 0.30:
+                                filtered.append(d)
+                        except Exception:
+                            filtered.append(d)
+                    detections = filtered
+                except Exception as e:
+                    # don't fail on face detection errors
+                    print('Warning: face suppression failed:', e)
+
             # 🚀 Enviamos al cliente Flutter
+            # include frame dimensions so clients can correctly scale boxes
+            fh, fw = frame.shape[0], frame.shape[1]
             await websocket.send_json({
                 "timestamp": datetime.utcnow().isoformat(),
                 "frame": frame64,
+                "frame_width": fw,
+                "frame_height": fh,
                 "detections": detections
             })
 
-            # Si detectamos un arma -> generar reporte y notificación (throttled)
+            # Si detectamos un arma (revisando etiqueta canónica y score) -> generar reporte y notificación (throttled)
             detected_weapon = None
             for d in detections:
-                cls = d.get("class", "").lower()
-                if any(k in cls for k in WEAPON_KEYWORDS):
-                    detected_weapon = cls
+                lab = (d.get('label') or '').lower()
+                score = float(d.get('score') or 0)
+                # consider both 'gun' and 'knife' as report-worthy (require min confidence)
+                if lab in ['gun', 'knife'] and score >= WEAPON_MIN_CONF:
+                    detected_weapon = lab
                     break
 
             if detected_weapon:

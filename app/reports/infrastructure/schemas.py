@@ -19,6 +19,11 @@ class ReportUpdateSchema(BaseModel):
     description: Optional[str] = None
     status: Optional[str] = None
     assigned_to: Optional[str] = None
+    # Allow updating location and coordinates from client
+    location: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    weapon_type: Optional[str] = None
 
 
 class ReportReadSchema(BaseModel):
