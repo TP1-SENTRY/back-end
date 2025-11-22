@@ -12,6 +12,7 @@ from app.analytics.infrastructure.controllers import router as analytics_router
 from app.notifications.infrastructure.controllers import router as notifications_router
 from app.auth.controllers import router as auth_router
 from app.uploads.controllers import router as uploads_router
+from app.cameras.infrastructure.ws_controller import router as cameras_ws_router
 from fastapi.staticfiles import StaticFiles
 import os
 
@@ -36,6 +37,8 @@ app.include_router(analytics_router, prefix="/analytics", tags=["analytics"])
 app.include_router(notifications_router, prefix="/notifications", tags=["notifications"])
 app.include_router(auth_router)
 app.include_router(uploads_router, prefix="/uploads", tags=["uploads"])
+# WebSocket routes for camera detection (ws://<host>:8000/ws/detect)
+app.include_router(cameras_ws_router)
 
 # Serve uploaded files from ./uploads at /uploads/static/
 uploads_path = "uploads"
