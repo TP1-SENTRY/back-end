@@ -4,6 +4,8 @@ from typing import Literal
 class Settings(BaseSettings):
     env: str = "development"
     debug: bool = True
+    # For production (Cloud Run): set DATABASE_URL env var with PostgreSQL connection string
+    # For local dev: uses SQLite by default
     database_url: str = "sqlite:///./sentry.db"
     secret_key: str = "CHANGE_ME"
     algorithm: str = "HS256"

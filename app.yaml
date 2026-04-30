@@ -1,0 +1,10 @@
+runtime: python311
+
+env: standard
+
+entrypoint: gunicorn -w 4 -k uvicorn.workers.UvicornWorker app.main:app --bind 0.0.0.0:$PORT
+
+env_variables:
+  ENV: "production"
+  # DATABASE_URL será pasada como variable de entorno en el deploy
+  # Ejemplo: postgresql://user:pass@host:5432/dbname
