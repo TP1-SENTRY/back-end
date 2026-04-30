@@ -11,16 +11,8 @@ from app.core.database import SessionLocal
 from app.reports.application.services import ReportService
 from app.notifications.application.services import NotificationService
 
-# Model selection: prefer `best1.pt` if present (user-provided), fallback to `best.pt`
-MODEL_PATH = None
-_candidate1 = r"app/cameras/model/best1.pt"
-_candidate2 = r"app/cameras/model/best.pt"
-if os.path.exists(_candidate1):
-    MODEL_PATH = _candidate1
-elif os.path.exists(_candidate2):
-    MODEL_PATH = _candidate2
-else:
-    MODEL_PATH = _candidate2  # still set to default path; get_model() will check existence
+# Model path for weapon detection (YOLOv8 best1.pt)
+MODEL_PATH = r"app/cameras/model/best1.pt"
 
 model = None
 
