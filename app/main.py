@@ -16,6 +16,7 @@ from app.cameras.infrastructure.ws_controller import router as cameras_ws_router
 from fastapi.staticfiles import StaticFiles
 import os
 from app.cameras.application.detection_ws import MODEL_PATH
+from app.utils.model_loader import load_model_on_startup
 
 settings = Settings()
 
@@ -52,6 +53,10 @@ app.mount("/uploads/static", StaticFiles(directory=uploads_path), name="uploads_
 async def on_startup():
     # Create DB tables
     Base.metadata.create_all(bind=engine)
+    
+    # Load YOLO model (download from Hugging Face if MODEL_URL is set)
+    model_url = os.getenv("MODEL_URL", "")
+    load_model_on_startup(model_url)
 
 
 @app.get("/health")
