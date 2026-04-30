@@ -3,6 +3,7 @@ import asyncio
 import base64
 import os
 import uuid
+import traceback
 from fastapi import WebSocket
 from ultralytics import YOLO
 from datetime import datetime, timedelta
@@ -338,7 +339,12 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
                             print("Warning: failed to send FCM notification:", e)
 
                     except Exception as e:
+                        try:
+                            db.rollback()
+                        except Exception:
+                            pass
                         print("Error creating report/notification:", e)
+                        traceback.print_exc()
                     finally:
                         try:
                             db.close()

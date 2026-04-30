@@ -18,6 +18,7 @@ import os
 from app.cameras.application.detection_ws import MODEL_PATH
 from app.utils.model_loader import load_model_on_startup, get_model_info
 import threading
+from sqlalchemy import inspect, text
 
 settings = Settings()
 
@@ -50,10 +51,37 @@ if not os.path.exists(uploads_path):
 app.mount("/uploads/static", StaticFiles(directory=uploads_path), name="uploads_static")
 
 
+def _ensure_reports_schema_columns():
+    """Add missing report columns for existing databases created with old schema."""
+    try:
+        inspector = inspect(engine)
+        table_names = set(inspector.get_table_names())
+        if "reports" not in table_names:
+            return
+
+        cols = {c.get("name") for c in inspector.get_columns("reports")}
+        to_add = []
+        if "title" not in cols:
+            to_add.append("ALTER TABLE reports ADD COLUMN title TEXT")
+        if "description" not in cols:
+            to_add.append("ALTER TABLE reports ADD COLUMN description TEXT")
+
+        if not to_add:
+            return
+
+        with engine.begin() as conn:
+            for stmt in to_add:
+                conn.execute(text(stmt))
+        print(f"✔ reports schema migrated. Added columns: {to_add}")
+    except Exception as e:
+        print(f"⚠ Could not migrate reports schema automatically: {e}")
+
+
 @app.on_event("startup")
 async def on_startup():
     # Create DB tables
     Base.metadata.create_all(bind=engine)
+    _ensure_reports_schema_columns()
     
     # Load YOLO model (download from Hugging Face if MODEL_URL is set)
     # Run in background to avoid blocking app readiness while downloading large model
