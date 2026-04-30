@@ -25,6 +25,7 @@ FROM python:3.11-slim
 
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONDONTWRITEBYTECODE=1
+ENV YOLO_CONFIG_DIR=/tmp/Ultralytics
 
 # Install only runtime dependencies (no build tools, no CUDA)
 RUN apt-get update \
@@ -57,5 +58,5 @@ RUN mkdir -p /app/uploads
 
 EXPOSE 8000
 
-# Use Gunicorn + Uvicorn for production
-CMD ["gunicorn", "-w", "4", "-k", "uvicorn.workers.UvicornWorker", "app.main:app", "--bind", "0.0.0.0:8000", "--timeout", "60"]
+# Use a single Gunicorn worker to keep memory usage low on Railway
+CMD ["gunicorn", "-w", "1", "-k", "uvicorn.workers.UvicornWorker", "app.main:app", "--bind", "0.0.0.0:8000", "--timeout", "60"]
