@@ -16,7 +16,8 @@ from app.cameras.infrastructure.ws_controller import router as cameras_ws_router
 from fastapi.staticfiles import StaticFiles
 import os
 from app.cameras.application.detection_ws import MODEL_PATH
-from app.utils.model_loader import load_model_on_startup
+from app.utils.model_loader import load_model_on_startup, get_model_info
+import threading
 
 settings = Settings()
 
@@ -55,8 +56,13 @@ async def on_startup():
     Base.metadata.create_all(bind=engine)
     
     # Load YOLO model (download from Hugging Face if MODEL_URL is set)
+    # Run in background to avoid blocking app readiness while downloading large model
     model_url = os.getenv("MODEL_URL", "")
-    load_model_on_startup(model_url)
+    if model_url:
+        threading.Thread(target=load_model_on_startup, args=(model_url,), daemon=True).start()
+    else:
+        # If no MODEL_URL, try to verify local model asynchronously as well
+        threading.Thread(target=load_model_on_startup, args=(None,), daemon=True).start()
 
 
 @app.get("/health")
@@ -67,19 +73,10 @@ async def health():
 @app.get("/model-info")
 async def model_info():
     """Get information about which model is currently in use"""
-    if MODEL_PATH and os.path.exists(MODEL_PATH):
-        model_size = os.path.getsize(MODEL_PATH) / (1024 * 1024)  # Convert to MB
-        return {
-            "model_loaded": True,
-            "model_path": os.path.abspath(MODEL_PATH),
-            "model_name": os.path.basename(MODEL_PATH),
-            "model_size_mb": round(model_size, 2),
-            "model_exists": os.path.exists(MODEL_PATH)
-        }
-    else:
-        return {
-            "model_loaded": False,
-            "model_path": MODEL_PATH,
-            "model_exists": False,
-            "error": "Model file not found"
-        }
+    info = get_model_info()
+    # Merge with MODEL_PATH data for backwards compatibility
+    info.update({
+        "model_path_resolved": os.path.abspath(MODEL_PATH) if MODEL_PATH else None,
+        "model_name": os.path.basename(MODEL_PATH) if MODEL_PATH else None,
+    })
+    return info

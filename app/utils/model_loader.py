@@ -10,6 +10,7 @@ import requests
 
 MODEL_CACHE_DIR = Path("app/cameras/model")
 LOCAL_MODEL_PATH = MODEL_CACHE_DIR / "best1.pt"
+MODEL_READY = False
 
 
 def ensure_model_directory():
@@ -90,14 +91,37 @@ def load_model_on_startup(model_url: str = None) -> bool:
     """
     ensure_model_directory()
 
+    global MODEL_READY
     # Try to download from URL if provided
     if model_url:
         download_model_from_url(model_url)
 
     # Verify model exists
     if verify_model():
+        MODEL_READY = True
         print("✔ Model ready for detection")
         return True
     else:
+        MODEL_READY = False
         print("❌ Model not ready - detection will fail")
         return False
+
+
+def is_model_ready() -> bool:
+    return bool(MODEL_READY)
+
+
+def get_model_info() -> dict:
+    """Return dict with model status for /model-info endpoint."""
+    info = {
+        "model_ready": bool(MODEL_READY),
+        "model_path": str(LOCAL_MODEL_PATH),
+        "model_exists": LOCAL_MODEL_PATH.exists(),
+        "model_size_mb": None,
+    }
+    if info["model_exists"]:
+        try:
+            info["model_size_mb"] = round(LOCAL_MODEL_PATH.stat().st_size / (1024 * 1024), 2)
+        except Exception:
+            info["model_size_mb"] = None
+    return info
