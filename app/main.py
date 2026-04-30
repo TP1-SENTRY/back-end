@@ -15,6 +15,7 @@ from app.uploads.controllers import router as uploads_router
 from app.cameras.infrastructure.ws_controller import router as cameras_ws_router
 from fastapi.staticfiles import StaticFiles
 import os
+from app.cameras.application.detection_ws import MODEL_PATH
 
 settings = Settings()
 
@@ -56,3 +57,24 @@ async def on_startup():
 @app.get("/health")
 async def health():
     return {"status": "ok", "app": "sentry-backend", "env": settings.env}
+
+
+@app.get("/model-info")
+async def model_info():
+    """Get information about which model is currently in use"""
+    if MODEL_PATH and os.path.exists(MODEL_PATH):
+        model_size = os.path.getsize(MODEL_PATH) / (1024 * 1024)  # Convert to MB
+        return {
+            "model_loaded": True,
+            "model_path": os.path.abspath(MODEL_PATH),
+            "model_name": os.path.basename(MODEL_PATH),
+            "model_size_mb": round(model_size, 2),
+            "model_exists": os.path.exists(MODEL_PATH)
+        }
+    else:
+        return {
+            "model_loaded": False,
+            "model_path": MODEL_PATH,
+            "model_exists": False,
+            "error": "Model file not found"
+        }

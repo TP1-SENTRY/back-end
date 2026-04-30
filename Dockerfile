@@ -1,28 +1,53 @@
-FROM python:3.11-slim
+# Multi-stage build to reduce image size (~1-2 GB instead of 8-10 GB)
+# Stage 1: Builder
+FROM python:3.11-slim as builder
 
 ENV PYTHONUNBUFFERED=1
 
-# Install system dependencies required by OpenCV/ultralytics and common packages
+# Install build dependencies (minimal set)
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
        build-essential \
        gcc \
+       g++ \
+       libssl-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+
+# Copy requirements and install wheels
+COPY requirements.txt .
+RUN pip install --upgrade pip setuptools wheel \
+    && pip wheel --no-cache-dir --no-deps --wheel-dir /build/wheels -r requirements.txt
+
+# Stage 2: Runtime (minimal, no build tools)
+FROM python:3.11-slim
+
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
+
+# Install only runtime dependencies (no build tools, no CUDA)
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
        ffmpeg \
        libgl1 \
        libglib2.0-0 \
        libsm6 \
        libxrender1 \
        libxext6 \
-    && rm -rf /var/lib/apt/lists/*
+       libgomp1 \
+    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
 WORKDIR /app
 
-# Copy dependency manifest first to leverage Docker cache
-COPY requirements.txt /app/requirements.txt
+# Copy wheels from builder
+COPY --from=builder /build/wheels /wheels
 
-# Install Python dependencies
-RUN pip install --upgrade pip setuptools wheel \
-    && pip install -r /app/requirements.txt
+# Install from wheels (faster, no compilation in runtime)
+COPY requirements.txt .
+RUN pip install --upgrade pip setuptools \
+    && pip install --no-cache /wheels/* \
+    && rm -rf /wheels
 
 # Copy application code
 COPY . /app
@@ -32,5 +57,5 @@ RUN mkdir -p /app/uploads
 
 EXPOSE 8000
 
-# Use Uvicorn as entrypoint. For production you may switch to Gunicorn+Uvicorn workers.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Use Gunicorn + Uvicorn for production
+CMD ["gunicorn", "-w", "4", "-k", "uvicorn.workers.UvicornWorker", "app.main:app", "--bind", "0.0.0.0:8000", "--timeout", "60"]

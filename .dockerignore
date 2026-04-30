@@ -14,3 +14,20 @@ uploads/
 *.db
 __pypackages__/
 *.log
+
+# ML / model artifacts
+weights/
+runs/
+models/
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+.cache/
+.cache/torch/
+
+# Jupyter / data
+.ipynb_checkpoints/
+data/
+datasets/
+raw_data/

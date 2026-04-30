@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+
+# Virtual envs
+.venv/
+venv/
+env/
+
+# Packaging
+build/
+dist/
+*.egg-info/
+
+# Editor files
+.idea/
+.vscode/
+.DS_Store
+
+# Logs and DB
+*.log
+*.sqlite3
+*.db
+
+# Uploads / user content
+uploads/
+
+# Machine learning artifacts
+weights/
+runs/
+models/
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+.cache/
+.cache/torch/
+
+# Data
+data/
+datasets/
+raw_data/
+
+# Jupyter
+.ipynb_checkpoints/

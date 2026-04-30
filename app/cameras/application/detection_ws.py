@@ -47,13 +47,14 @@ def get_model():
         if not os.path.exists(MODEL_PATH):
             print(f"⚠ Modelo no encontrado en {MODEL_PATH}. Coloca tu archivo 'best.pt' en app/cameras/model/")
             return None
+        print(f"📂 USANDO MODELO: {os.path.abspath(MODEL_PATH)}")
         m = YOLO(MODEL_PATH)
         model = m
         try:
             names = getattr(m, 'names', None)
-            print("✔ Modelo cargado exitosamente. Clases:", names)
+            print(f"✔ Modelo cargado exitosamente. Path: {os.path.abspath(MODEL_PATH)} | Clases: {names}")
         except Exception:
-            print("✔ Modelo cargado exitosamente.")
+            print(f"✔ Modelo cargado exitosamente. Path: {os.path.abspath(MODEL_PATH)}")
         return model
     except Exception as e:
         print("❌ Error cargando el modelo YOLO:", e)
