@@ -13,6 +13,7 @@ from app.notifications.infrastructure.controllers import router as notifications
 from app.auth.controllers import router as auth_router
 from app.uploads.controllers import router as uploads_router
 from app.cameras.infrastructure.ws_controller import router as cameras_ws_router
+from app.metrics.controllers import router as metrics_router
 from fastapi.staticfiles import StaticFiles
 import os
 from app.cameras.application.detection_ws import MODEL_PATH
@@ -39,6 +40,7 @@ app.include_router(cameras_router, prefix="/cameras", tags=["cameras"])
 app.include_router(maps_router, prefix="/maps", tags=["maps"])
 app.include_router(analytics_router, prefix="/analytics", tags=["analytics"])
 app.include_router(notifications_router, prefix="/notifications", tags=["notifications"])
+app.include_router(metrics_router, prefix="/metrics", tags=["metrics"])
 app.include_router(auth_router)
 app.include_router(uploads_router, prefix="/uploads", tags=["uploads"])
 # WebSocket routes for camera detection (ws://<host>:8000/ws/detect)

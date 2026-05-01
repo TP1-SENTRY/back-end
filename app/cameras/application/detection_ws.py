@@ -4,6 +4,7 @@ import base64
 import os
 import uuid
 import traceback
+import time
 from fastapi import WebSocket
 from ultralytics import YOLO
 from datetime import datetime, timedelta
@@ -11,6 +12,7 @@ from datetime import datetime, timedelta
 from app.core.database import SessionLocal
 from app.reports.application.services import ReportService
 from app.notifications.application.services import NotificationService
+from app.metrics.service import metrics_service
 
 # Model path for weapon detection (YOLOv8 best1.pt)
 MODEL_PATH = r"app/cameras/model/best1.pt"
@@ -175,6 +177,7 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
                 await asyncio.sleep(0.03)
                 continue
             detections = []
+            inference_latency_ms = 0
             # 🔥 Ejecutar YOLO (rápido y preciso) si está disponible
             if _m is not None:
                 try:
@@ -184,7 +187,11 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
                     except Exception:
                         img_for_model = frame
 
+                    # Measure inference time
+                    inference_start = time.time()
                     results = _m(img_for_model, imgsz=480, conf=CONF_THRESHOLD)[0]
+                    inference_latency_ms = (time.time() - inference_start) * 1000
+                    
                     for box in results.boxes:
                         x1, y1, x2, y2 = box.xyxy[0].tolist()
                         cls = int(box.cls[0])
@@ -213,6 +220,19 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
                             print(f" - class={d.get('class')} score={d.get('score')}")
                 except Exception:
                     pass
+            
+            # Record inference metrics
+            try:
+                confidence_scores = [d.get('score', 0) for d in detections]
+                estimated_fps = 1000 / max(inference_latency_ms, 1)  # Rough FPS estimate
+                metrics_service.record_inference(
+                    latency_ms=inference_latency_ms,
+                    fps=estimated_fps,
+                    detections_count=len(detections),
+                    confidence_scores=confidence_scores
+                )
+            except Exception as e:
+                print(f"Warning recording inference metrics: {e}")
 
             # Convertimos frame a JPG -> Base64
             _, jpeg = cv2.imencode(".jpg", frame)
@@ -295,6 +315,7 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
                     print(f"[detection_ws] Detected weapon='{detected_weapon}' -> saved frame {filepath}")
 
                     # create DB entries (report and notification)
+                    persisted = False
                     try:
                         db = SessionLocal()
                         report_service = ReportService(db)
@@ -318,6 +339,7 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
                             assigned_to=None,
                         )
                         db_report = report_service.create_report(report)
+                        persisted = True  # Successfully persisted
 
                         # create notification DB record
                         notif_payload = type("P", (), {})()
@@ -348,6 +370,20 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
                     finally:
                         try:
                             db.close()
+                        except Exception:
+                            pass
+                    
+                    # Record detection metrics
+                    try:
+                        weapon_score = next((d.get('score', 0) for d in detections if d.get('label') == detected_weapon), 0)
+                        metrics_service.record_detection(
+                            weapon_detected=True,
+                            weapon_type=detected_weapon,
+                            confidence=weapon_score,
+                            persisted=persisted
+                        )
+                    except Exception as e:
+                        print(f"Warning recording detection metrics: {e}")
                         except Exception:
                             pass
 
