@@ -43,13 +43,23 @@ def _load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageF
 
 
 def _fetch_summary(base_url: str) -> Dict[str, Any]:
-    url = base_url.rstrip("/") + "/metrics/summary"
-    try:
-        response = requests.get(url, timeout=8)
-        response.raise_for_status()
-        return response.json()
-    except Exception as exc:
-        return {
+    candidate_paths = [
+        "/metrics/summary",
+        "/metrics/metrics/summary",
+    ]
+    last_error: Optional[Exception] = None
+
+    for path in candidate_paths:
+        url = base_url.rstrip("/") + path
+        try:
+            response = requests.get(url, timeout=8)
+            if response.status_code == 200:
+                return response.json()
+            last_error = Exception(f"HTTP {response.status_code} for {url}")
+        except Exception as exc:
+            last_error = exc
+
+    return {
             "timestamp": None,
             "uptime_seconds": 0,
             "inference": {
@@ -75,7 +85,7 @@ def _fetch_summary(base_url: str) -> Dict[str, Any]:
                 "false_negatives": 0,
                 "avg_confidence_score": 0,
             },
-            "_error": str(exc),
+            "_error": str(last_error) if last_error else "Unable to reach metrics endpoint",
         }
 
 
