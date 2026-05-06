@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from app.core.database import SessionLocal
 from app.reports.application.services import ReportService
 from app.notifications.application.services import NotificationService
+from app.notifications.infrastructure.schemas import NotificationCreateSchema
 from app.metrics.service import metrics_service
 
 # Model path for weapon detection (YOLOv8 best1.pt)
@@ -21,7 +22,10 @@ model = None
 
 # Load a face detector to suppress false positives where the model fires on faces
 try:
-    FACE_CASCADE = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+    haarcascade_dir = getattr(getattr(cv2, "data", None), "haarcascades", None)
+    if not haarcascade_dir:
+        raise AttributeError("cv2.data.haarcascades not available")
+    FACE_CASCADE = cv2.CascadeClassifier(haarcascade_dir + 'haarcascade_frontalface_default.xml')
     if FACE_CASCADE.empty():
         FACE_CASCADE = None
         print('⚠️ Warning: failed to load Haar cascade for face detection')
@@ -156,7 +160,7 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
         print("❌ Error creando VideoCapture:", e)
         cap = None
 
-    if not cap.isOpened():
+    if cap is None or not cap.isOpened():
         await websocket.send_json({"error": "Cannot open camera"})
         await websocket.close()
         return
@@ -303,6 +307,7 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
                 last = _last_alert_time.get(camera_ip)
                 if last is None or (now - last) > timedelta(seconds=ALERT_THROTTLE_SECONDS):
                     _last_alert_time[camera_ip] = now
+                    alert_start = time.time()
                     # save frame to uploads folder
                     uploads_dir = os.path.join(os.getcwd(), "uploads")
                     os.makedirs(uploads_dir, exist_ok=True)
@@ -316,6 +321,7 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
 
                     # create DB entries (report and notification)
                     persisted = False
+                    db = None
                     try:
                         db = SessionLocal()
                         report_service = ReportService(db)
@@ -342,16 +348,16 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
                         persisted = True  # Successfully persisted
 
                         # create notification DB record
-                        notif_payload = type("P", (), {})()
-                        # create a simple object with attributes expected by schema
-                        setattr(notif_payload, "report_id", db_report.id)
-                        setattr(notif_payload, "source_type", "camera")
-                        setattr(notif_payload, "source_id", camera_ip)
-                        setattr(notif_payload, "title", f"Weapon detected: {detected_weapon}")
-                        setattr(notif_payload, "body", f"{detected_weapon} detected by camera {camera_ip}")
-                        setattr(notif_payload, "weapon_type", detected_weapon)
-                        setattr(notif_payload, "latitude", None)
-                        setattr(notif_payload, "longitude", None)
+                        notif_payload = NotificationCreateSchema(
+                            report_id=str(db_report.id),
+                            source_type="camera",
+                            source_id=camera_ip,
+                            title=f"Weapon detected: {detected_weapon}",
+                            body=f"{detected_weapon} detected by camera {camera_ip}",
+                            weapon_type=detected_weapon,
+                            latitude=None,
+                            longitude=None,
+                        )
 
                         notif_service.create_notification(notif_payload)
                         # try sending FCM topic notification to 'admins'
@@ -362,16 +368,20 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
 
                     except Exception as e:
                         try:
-                            db.rollback()
+                            if db is not None:
+                                db.rollback()
                         except Exception:
                             pass
                         print("Error creating report/notification:", e)
                         traceback.print_exc()
                     finally:
                         try:
-                            db.close()
+                            if db is not None:
+                                db.close()
                         except Exception:
                             pass
+
+                    alert_latency_ms = (time.time() - alert_start) * 1000
                     
                     # Record detection metrics
                     try:
@@ -380,12 +390,11 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
                             weapon_detected=True,
                             weapon_type=detected_weapon,
                             confidence=weapon_score,
-                            persisted=persisted
+                            persisted=persisted,
+                            alert_latency_ms=alert_latency_ms,
                         )
                     except Exception as e:
                         print(f"Warning recording detection metrics: {e}")
-                        except Exception:
-                            pass
 
             # 🔥 ritmo real-time (20–25 fps)
             await asyncio.sleep(0.02)
@@ -394,6 +403,7 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
         print("❌ Error en WebSocket:", e)
 
     finally:
-        cap.release()
+        if cap is not None:
+            cap.release()
         await websocket.close()
         print(f"🔌 WS cerrado para cámara {camera_ip}")

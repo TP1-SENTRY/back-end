@@ -33,6 +33,7 @@ class DetectionMetric:
     weapon_type: Optional[str]
     confidence: float
     persisted: bool
+    alert_latency_ms: float = 0.0
     false_positive: bool = False
     false_negative: bool = False
     
@@ -43,6 +44,7 @@ class DetectionMetric:
             "weapon_type": self.weapon_type,
             "confidence": round(self.confidence, 3),
             "persisted": self.persisted,
+            "alert_latency_ms": round(self.alert_latency_ms, 2),
             "false_positive": self.false_positive,
             "false_negative": self.false_negative
         }
@@ -87,6 +89,7 @@ class MetricsService:
     
     def record_detection(self, weapon_detected: bool, weapon_type: Optional[str], 
                         confidence: float, persisted: bool, 
+                        alert_latency_ms: float = 0.0,
                         false_positive: bool = False, false_negative: bool = False):
         """Record a detection event"""
         metric = DetectionMetric(
@@ -95,6 +98,7 @@ class MetricsService:
             weapon_type=weapon_type,
             confidence=confidence,
             persisted=persisted,
+            alert_latency_ms=alert_latency_ms,
             false_positive=false_positive,
             false_negative=false_negative
         )
@@ -138,6 +142,7 @@ class MetricsService:
         
         # Confidence distribution
         confidence_scores = [m.confidence for m in detection_list if m.weapon_detected]
+        alert_latencies = [m.alert_latency_ms for m in detection_list if m.weapon_detected and m.alert_latency_ms > 0]
         
         uptime = datetime.utcnow() - self.session_start
         uptime_seconds = uptime.total_seconds()
@@ -161,6 +166,7 @@ class MetricsService:
                 "false_positive_rate": round(false_positives / (false_positives + true_negatives + 0.0001) * 100, 2),
                 "false_negative_rate": round(false_negatives / (true_positives + false_negatives + 0.0001) * 100, 2),
                 "persistence_rate_percent": round(persistence_rate, 2),
+                "avg_alert_latency_ms": round(sum(alert_latencies) / len(alert_latencies), 2) if alert_latencies else 0,
                 "true_positives": true_positives,
                 "false_positives": false_positives,
                 "true_negatives": true_negatives,
