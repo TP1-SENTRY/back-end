@@ -98,32 +98,70 @@ WEAPON_MIN_CONF = 0.58
 _FALLBACK_WEAPON_LABELS = frozenset({
     'handgun', 'rifle', 'shotgun', 'launcher', 'knife',
     'gun', 'pistol', 'weapon', 'firearm',
+    'revolver', 'sniper', 'machine_gun', 'submachine_gun', 'smg',
+    'grenade', 'sword', 'blade', 'ak47', 'ak-47', 'ar15',
 })
 
-# Display-friendly names for known labels (Spanish UI).
+# Display-friendly Spanish names for every possible label the model may return.
+# Fallback: canon.replace('_', ' ').title()
 DISPLAY_NAMES = {
+    # Pistolas / handguns
     'handgun': 'Pistola',
     'pistol': 'Pistola',
     'gun': 'Arma de fuego',
-    'rifle': 'Rifle',
-    'shotgun': 'Escopeta',
-    'launcher': 'Lanzador',
-    'knife': 'Cuchillo',
-    'weapon': 'Arma',
     'firearm': 'Arma de fuego',
+    'revolver': 'Revólver',
+    'glock': 'Pistola Glock',
+    'beretta': 'Beretta',
+    'usp': 'Pistola USP',
+    'p250': 'Pistola P250',
+    # Rifles / assault rifles
+    'rifle': 'Rifle',
+    'assault_rifle': 'Rifle de asalto',
+    'assault rifle': 'Rifle de asalto',
     'ak47': 'AK-47',
     'ak-47': 'AK-47',
+    'ak': 'AK-47',
     'ar15': 'AR-15',
     'ar-15': 'AR-15',
     'm4': 'M4',
-    'sniper': 'Francotirador',
-    'revolver': 'Revólver',
-    'machine_gun': 'Ametralladora',
+    'm4a1': 'M4A1',
+    'm4a1-s': 'M4A1-S',
+    'galil': 'Galil',
+    'famas': 'FAMAS',
+    'carbine': 'Carabina',
+    # Escopetas
+    'shotgun': 'Escopeta',
+    # Francotiradores
+    'sniper': 'Rifle francotirador',
+    'sniper_rifle': 'Rifle francotirador',
+    'awp': 'AWP (Francotirador)',
+    'ssg08': 'SSG 08',
+    # Subametralladoras
     'submachine_gun': 'Subametralladora',
     'smg': 'Subametralladora',
-    'grenade': 'Granada',
+    'mp5': 'MP5',
+    'mp9': 'MP9',
+    'mac10': 'MAC-10',
+    'p90': 'P90',
+    'uzi': 'Uzi',
+    # Ametralladoras
+    'machine_gun': 'Ametralladora',
+    'machinegun': 'Ametralladora',
+    # Lanzadores
+    'launcher': 'Lanzador',
+    'rocket_launcher': 'Lanzacohetes',
+    'rpg': 'RPG',
+    # Armas blancas
+    'knife': 'Cuchillo',
+    'blade': 'Arma blanca',
     'sword': 'Espada',
-    'blade': 'Hoja',
+    'machete': 'Machete',
+    'dagger': 'Daga',
+    # Explosivos
+    'grenade': 'Granada',
+    # Genérico
+    'weapon': 'Arma detectada',
 }
 
 
