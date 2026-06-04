@@ -7,8 +7,11 @@ import os
 import uuid
 from datetime import datetime, timedelta
 
-from app.cameras.application.detection_ws import detection_stream, get_model, CONF_THRESHOLD, canonical_label, WEAPON_KEYWORDS, WEAPON_MIN_CONF
-from app.cameras.application.detection_ws import FACE_CASCADE, _bbox_overlap
+from app.cameras.application.detection_ws import (
+    detection_stream, get_model, CONF_THRESHOLD, canonical_label,
+    WEAPON_MIN_CONF, DISPLAY_NAMES, _is_weapon_detection,
+    FACE_CASCADE, _bbox_overlap,
+)
 from app.core.database import SessionLocal
 from app.reports.application.services import ReportService
 from app.notifications.application.services import NotificationService
@@ -60,11 +63,15 @@ async def detect_frame(payload: FramePayload = Body(...)):
                 conf = float(box.conf[0])
                 name = m.names[cls] if hasattr(m, 'names') and cls in m.names else str(cls)
                 canon = canonical_label(str(name))
+                is_weapon = _is_weapon_detection(canon, conf)
+                display = DISPLAY_NAMES.get(canon, canon.replace('_', ' ').title())
                 detections.append({
                     'bbox': [x1, y1, x2, y2],
                     'class': name,
                     'label': canon,
-                    'score': round(conf, 3)
+                    'display_name': display,
+                    'score': round(conf, 3),
+                    'is_weapon': is_weapon,
                 })
 
         # Face suppression for client-upload frames: if face detector available, remove detections that overlap faces
@@ -91,16 +98,11 @@ async def detect_frame(payload: FramePayload = Body(...)):
         h, w = img.shape[0], img.shape[1]
 
         # If any detection is a weapon (based on canonical label AND score), create a report + notification
-        detected_weapon = None
-        for d in detections:
-            lab = (d.get('label') or '').lower()
-            score = float(d.get('score') or 0)
-            # create reports for both 'gun' and 'knife' when confidence threshold met
-            if lab in ['gun', 'knife'] and score >= WEAPON_MIN_CONF:
-                detected_weapon = lab
-                break
+        detected = next((d for d in detections if d.get('is_weapon')), None)
 
-        if detected_weapon:
+        if detected:
+            detected_weapon = detected.get('label', 'weapon')
+            display_name = detected.get('display_name', detected_weapon)
             try:
                 uploads_dir = os.path.join(os.getcwd(), 'uploads')
                 os.makedirs(uploads_dir, exist_ok=True)
@@ -117,14 +119,16 @@ async def detect_frame(payload: FramePayload = Body(...)):
                 from app.reports.domain.entities import Report
 
                 now = datetime.utcnow()
+                title_str = f"Arma detectada: {display_name}"
+                body_str = f"{display_name} detectada en frame de cliente"
                 report = Report(
                     id=None,
-                    title=f"Weapon detected: {detected_weapon}",
-                    description=f"Detected {detected_weapon} from client frame",
+                    title=title_str,
+                    description=body_str,
                     weapon_type=detected_weapon,
                     status="PENDING",
                     timestamp=now.isoformat(),
-                    location=f"Client upload",
+                    location="Client upload",
                     latitude=None,
                     longitude=None,
                     image_url=file_url,
@@ -133,19 +137,23 @@ async def detect_frame(payload: FramePayload = Body(...)):
                 )
                 db_report = report_service.create_report(report)
 
-                notif_payload = type('P', (), {})()
-                setattr(notif_payload, 'report_id', db_report.id)
-                setattr(notif_payload, 'source_type', 'client_frame')
-                setattr(notif_payload, 'source_id', payload.camera_id or 'client')
-                setattr(notif_payload, 'title', f"Weapon detected: {detected_weapon}")
-                setattr(notif_payload, 'body', f"{detected_weapon} detected by client frame")
-                setattr(notif_payload, 'weapon_type', detected_weapon)
-                setattr(notif_payload, 'latitude', None)
-                setattr(notif_payload, 'longitude', None)
-
+                from app.notifications.infrastructure.schemas import NotificationCreateSchema
+                notif_payload = NotificationCreateSchema(
+                    report_id=str(db_report.id),
+                    source_type='client_frame',
+                    source_id=payload.camera_id or 'client',
+                    title=title_str,
+                    body=body_str,
+                    weapon_type=detected_weapon,
+                    latitude=None,
+                    longitude=None,
+                )
                 notif_service.create_notification(notif_payload)
                 try:
-                    notif_service.send_topic_notification('admins', f"Weapon detected: {detected_weapon}", f"{detected_weapon} detected by client frame", data={'report_id': str(db_report.id)})
+                    notif_service.send_topic_notification(
+                        'admins', title_str, body_str,
+                        data={'report_id': str(db_report.id)},
+                    )
                 except Exception:
                     pass
 
