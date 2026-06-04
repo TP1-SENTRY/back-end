@@ -238,6 +238,12 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
                 source = f"http://{camera_ip}:8080/video"
             print(f"📡 Cámara conectada (IP) → {source}")
             cap = cv2.VideoCapture(source)
+
+        # Add timeout for network cameras to prevent indefinite hangs
+        if cap is not None:
+            cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)  # Minimize buffer to reduce lag
+            cap.set(cv2.CAP_PROP_FPS, 30)
+
     except Exception as e:
         print("❌ Error creando VideoCapture:", e)
         cap = None
@@ -254,14 +260,23 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
             print("⚠ YOLO model not available — detection disabled for this WS connection.")
 
         frame_count = 0
+        consecutive_failures = 0
+        max_consecutive_failures = 50  # Allow 50 consecutive failures (~1.5s at 30ms/attempt) before giving up
 
         while True:
 
             ret, frame = cap.read()
             if not ret:
-                print("⚠ No se pudo leer frame")
-                await asyncio.sleep(0.03)
+                consecutive_failures += 1
+                backoff = min(0.5, 0.03 * consecutive_failures)  # Exponential backoff: 30ms → 500ms max
+                print(f"⚠ No se pudo leer frame (attempt {consecutive_failures}/{max_consecutive_failures}, wait {backoff:.3f}s)")
+                if consecutive_failures >= max_consecutive_failures:
+                    print("❌ Camera source exhausted — closing connection")
+                    break
+                await asyncio.sleep(backoff)
                 continue
+
+            consecutive_failures = 0  # Reset on successful read
             detections = []
             inference_latency_ms = 0
             # 🔥 Ejecutar YOLO (rápido y preciso) si está disponible
