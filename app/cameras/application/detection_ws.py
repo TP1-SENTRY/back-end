@@ -168,6 +168,7 @@ DISPLAY_NAMES = {
     'pistols': 'Pistola',
     'grenades': 'Granada',
     'arms': 'Arma',
+    'explosive': 'Explosivo',
 }
 
 
