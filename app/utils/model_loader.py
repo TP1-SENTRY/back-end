@@ -36,7 +36,9 @@ def download_model_from_url(model_url: str) -> bool:
 
     print(f"🚀 Downloading model from: {model_url}")
     try:
-        response = requests.get(model_url, stream=True, timeout=300)
+        headers = {"User-Agent": "Mozilla/5.0 SentryBackend/1.0"}
+        response = requests.get(model_url, stream=True, timeout=300,
+                                allow_redirects=True, headers=headers)
         response.raise_for_status()
 
         total_size = int(response.headers.get('content-length', 0))
