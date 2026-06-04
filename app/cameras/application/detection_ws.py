@@ -101,6 +101,7 @@ _FALLBACK_WEAPON_LABELS = frozenset({
     'gun', 'pistol', 'weapon', 'firearm',
     'revolver', 'sniper', 'machine_gun', 'submachine_gun', 'smg',
     'grenade', 'sword', 'blade', 'ak47', 'ak-47', 'ar15',
+    'pistols', 'grenades', 'arms',
 })
 
 # Display-friendly Spanish names for every possible label the model may return.
@@ -163,6 +164,10 @@ DISPLAY_NAMES = {
     'grenade': 'Granada',
     # Genérico
     'weapon': 'Arma detectada',
+    'gun': 'Arma de fuego',
+    'pistols': 'Pistola',
+    'grenades': 'Granada',
+    'arms': 'Arma',
 }
 
 
