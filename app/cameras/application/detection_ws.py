@@ -15,10 +15,16 @@ from app.notifications.application.services import NotificationService
 from app.notifications.infrastructure.schemas import NotificationCreateSchema
 from app.metrics.service import metrics_service
 
-# Model path for weapon detection (YOLOv8 best1.pt)
-MODEL_PATH = r"app/cameras/model/best1.pt"
+# Model path for weapon detection (YOLOv8 sentry.pt)
+MODEL_PATH = r"app/cameras/model/sentry.pt"
 
 model = None
+
+# Populated at model load time from model.names.
+# When non-empty, every class detected by the model is considered a weapon
+# (because the new model was trained exclusively on weapons).
+_model_classes: set = set()
+_model_is_weapon_specific: bool = False
 
 # Load a face detector to suppress false positives where the model fires on faces
 try:
@@ -35,6 +41,31 @@ except Exception as e:
     FACE_CASCADE = None
     print('⚠️ Exception loading face cascade:', e)
 
+def _init_model_classes(m) -> None:
+    """Read class names from the loaded model and decide if it's weapon-specific."""
+    global _model_classes, _model_is_weapon_specific
+    try:
+        raw = getattr(m, 'names', None)
+        if isinstance(raw, dict):
+            names = {v.lower() for v in raw.values()}
+        elif isinstance(raw, (list, tuple)):
+            names = {n.lower() for n in raw}
+        else:
+            names = set()
+
+        _model_classes = names
+
+        # If the model has more than 1 class and none of them is 'person' or generic
+        # objects (car, cat, …) it's a weapon-specific model — all detections are weapons.
+        generic = {'person', 'car', 'cat', 'dog', 'chair', 'bottle', 'truck'}
+        _model_is_weapon_specific = bool(names) and not (names & generic)
+
+        print(f"✔ Clases del modelo ({len(names)}): {sorted(names)}")
+        print(f"✔ Modelo específico de armas: {_model_is_weapon_specific}")
+    except Exception as e:
+        print(f"⚠️ No se pudieron leer las clases del modelo: {e}")
+
+
 def get_model():
     """Lazily load the YOLO model. Returns the model or None on failure."""
     global model
@@ -42,60 +73,73 @@ def get_model():
         return model
 
     try:
-        print("🚀 Cargando modelo YOLOv8...")
+        print("🚀 Cargando modelo YOLO...")
         if not os.path.exists(MODEL_PATH):
-            print(f"⚠ Modelo no encontrado en {MODEL_PATH}. Coloca tu archivo 'best.pt' en app/cameras/model/")
+            print(f"⚠ Modelo no encontrado en {MODEL_PATH}.")
             return None
         print(f"📂 USANDO MODELO: {os.path.abspath(MODEL_PATH)}")
         m = YOLO(MODEL_PATH)
         model = m
-        try:
-            names = getattr(m, 'names', None)
-            print(f"✔ Modelo cargado exitosamente. Path: {os.path.abspath(MODEL_PATH)} | Clases: {names}")
-        except Exception:
-            print(f"✔ Modelo cargado exitosamente. Path: {os.path.abspath(MODEL_PATH)}")
+        _init_model_classes(m)
         return model
     except Exception as e:
         print("❌ Error cargando el modelo YOLO:", e)
-        print("Revisa https://docs.ultralytics.com/quickstart/#ultralytics-settings para configuración y dependencias.")
         return None
 
-# Simple keyword matcher for weapon classes; tweak to your model labels
-# Confidence threshold used for inference (lower for debugging, raise for production)
-CONF_THRESHOLD = 0.15
+# Inference threshold — model runs on everything above this.
+CONF_THRESHOLD = 0.25
 
-# Minimum confidence to consider a weapon detection valid for alerts/reports
-WEAPON_MIN_CONF = 0.4
+# Alert threshold — only trigger reports/notifications above this.
+WEAPON_MIN_CONF = 0.58
 
-# Simple keyword matcher for weapon classes; tweak to your model labels
-# Added English + common Spanish labels for robustness during testing
-WEAPON_KEYWORDS = [
-    # Model only detects 'knife' and 'gun' — restrict keywords to these two
-    "gun",
-    "knife",
-]
+# Fallback label set for the original SentryNetQ1 model.
+# When the new weapon-specific model is loaded, _model_is_weapon_specific=True
+# and ALL detections above WEAPON_MIN_CONF are treated as weapons.
+_FALLBACK_WEAPON_LABELS = frozenset({
+    'handgun', 'rifle', 'shotgun', 'launcher', 'knife',
+    'gun', 'pistol', 'weapon', 'firearm',
+})
 
-# Map possible model label names / synonyms to canonical labels used by the app
-LABEL_MAP = {
-    'gun': 'gun',
-    'pistol': 'gun',
-    'pistola': 'gun',
-    'rifle': 'gun',
-    'ak': 'gun',
-    'glock': 'gun',
-    'weapon': 'gun',
-    'knife': 'knife',
-    'cuchillo': 'knife',
-    'revolver': 'gun',
+# Display-friendly names for known labels (Spanish UI).
+DISPLAY_NAMES = {
+    'handgun': 'Pistola',
+    'pistol': 'Pistola',
+    'gun': 'Arma de fuego',
+    'rifle': 'Rifle',
+    'shotgun': 'Escopeta',
+    'launcher': 'Lanzador',
+    'knife': 'Cuchillo',
+    'weapon': 'Arma',
+    'firearm': 'Arma de fuego',
+    'ak47': 'AK-47',
+    'ak-47': 'AK-47',
+    'ar15': 'AR-15',
+    'ar-15': 'AR-15',
+    'm4': 'M4',
+    'sniper': 'Francotirador',
+    'revolver': 'Revólver',
+    'machine_gun': 'Ametralladora',
+    'submachine_gun': 'Subametralladora',
+    'smg': 'Subametralladora',
+    'grenade': 'Granada',
+    'sword': 'Espada',
+    'blade': 'Hoja',
 }
 
 
+def _is_weapon_detection(label: str, score: float) -> bool:
+    """Return True if this detection should trigger a weapon alert."""
+    if score < WEAPON_MIN_CONF:
+        return False
+    if _model_is_weapon_specific:
+        # New model only detects weapons — every detection above threshold counts.
+        return True
+    return label.lower() in _FALLBACK_WEAPON_LABELS
+
+
 def canonical_label(name: str) -> str:
-    """Return canonical label ('gun'|'knife' or original lowercased)"""
-    if not name:
-        return name
-    n = name.lower()
-    return LABEL_MAP.get(n, n)
+    """Return the label as-is (lowercased). No remapping for the new model."""
+    return (name or '').lower()
 
 
 def _bbox_overlap(a, b):
@@ -203,11 +247,15 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
                         # guard for names
                         name = _m.names[cls] if hasattr(_m, 'names') and cls in _m.names else str(cls)
                         canon = canonical_label(str(name))
+                        is_weapon = _is_weapon_detection(canon, conf)
+                        display = DISPLAY_NAMES.get(canon, canon.replace('_', ' ').title())
                         detections.append({
                             "bbox": [x1, y1, x2, y2],
                             "class": name,
                             "label": canon,
-                            "score": round(conf, 3)
+                            "display_name": display,
+                            "score": round(conf, 3),
+                            "is_weapon": is_weapon,
                         })
                 except Exception as e:
                     print("❌ Error during model inference:", e)
@@ -292,14 +340,13 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
                 "detections": detections
             })
 
-            # Si detectamos un arma (revisando etiqueta canónica y score) -> generar reporte y notificación (throttled)
+            # Weapon alert — uses is_weapon flag set at detection time
             detected_weapon = None
+            detected_weapon_display = None
             for d in detections:
-                lab = (d.get('label') or '').lower()
-                score = float(d.get('score') or 0)
-                # consider both 'gun' and 'knife' as report-worthy (require min confidence)
-                if lab in ['gun', 'knife'] and score >= WEAPON_MIN_CONF:
-                    detected_weapon = lab
+                if d.get('is_weapon'):
+                    detected_weapon = d.get('label', 'weapon')
+                    detected_weapon_display = d.get('display_name', detected_weapon)
                     break
 
             if detected_weapon:
@@ -330,10 +377,13 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
                         # create a basic report
                         from app.reports.domain.entities import Report
 
+                        title_str = f"Arma detectada: {detected_weapon_display}"
+                        body_str = f"{detected_weapon_display} detectada por cámara {camera_ip}"
+
                         report = Report(
                             id=None,
-                            title=f"Weapon detected: {detected_weapon}",
-                            description=f"Detected {detected_weapon} on camera {camera_ip}",
+                            title=title_str,
+                            description=body_str,
                             weapon_type=detected_weapon,
                             status="PENDING",
                             timestamp=now.isoformat(),
@@ -345,24 +395,25 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
                             assigned_to=None,
                         )
                         db_report = report_service.create_report(report)
-                        persisted = True  # Successfully persisted
+                        persisted = True
 
-                        # create notification DB record
                         notif_payload = NotificationCreateSchema(
                             report_id=str(db_report.id),
                             source_type="camera",
                             source_id=camera_ip,
-                            title=f"Weapon detected: {detected_weapon}",
-                            body=f"{detected_weapon} detected by camera {camera_ip}",
+                            title=title_str,
+                            body=body_str,
                             weapon_type=detected_weapon,
                             latitude=None,
                             longitude=None,
                         )
 
                         notif_service.create_notification(notif_payload)
-                        # try sending FCM topic notification to 'admins'
                         try:
-                            notif_service.send_topic_notification("admins", f"Weapon detected: {detected_weapon}", f"{detected_weapon} detected by camera {camera_ip}", data={"report_id": str(db_report.id)})
+                            notif_service.send_topic_notification(
+                                "admins", title_str, body_str,
+                                data={"report_id": str(db_report.id)},
+                            )
                         except Exception as e:
                             print("Warning: failed to send FCM notification:", e)
 

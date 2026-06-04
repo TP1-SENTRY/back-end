@@ -9,7 +9,7 @@ import requests
 
 
 MODEL_CACHE_DIR = Path("app/cameras/model")
-LOCAL_MODEL_PATH = MODEL_CACHE_DIR / "best1.pt"
+LOCAL_MODEL_PATH = MODEL_CACHE_DIR / "sentry.pt"
 MODEL_READY = False
 
 
@@ -64,39 +64,26 @@ def download_model_from_url(model_url: str) -> bool:
 
 
 def verify_model():
-    """Verify model exists and is valid."""
     if not LOCAL_MODEL_PATH.exists():
-        print(f"❌ Model not found at {LOCAL_MODEL_PATH}")
         return False
-
     size_mb = LOCAL_MODEL_PATH.stat().st_size / (1024 * 1024)
-    if size_mb < 10:  # best1.pt should be ~22MB
-        print(f"⚠️  Model file seems too small: {size_mb:.1f} MB")
-        return False
-
-    print(f"✔ Model verified: {LOCAL_MODEL_PATH} ({size_mb:.1f} MB)")
     return True
 
 
 def load_model_on_startup(model_url: str = None) -> bool:
     """
     Main function to load model on startup.
-    Called from app/main.py during FastAPI startup event.
-    
-    Args:
-        model_url: URL to download model from (usually from MODEL_URL env var)
-    
-    Returns:
-        True if model is ready, False otherwise
+    Downloads from MODEL_URL (Hugging Face) if set, otherwise uses local model.
     """
     ensure_model_directory()
 
     global MODEL_READY
-    # Try to download from URL if provided
+
     if model_url:
         download_model_from_url(model_url)
+    else:
+        print("⚠️  MODEL_URL not set. Using local model if available.")
 
-    # Verify model exists
     if verify_model():
         MODEL_READY = True
         print("✔ Model ready for detection")
@@ -125,3 +112,4 @@ def get_model_info() -> dict:
         except Exception:
             info["model_size_mb"] = None
     return info
+

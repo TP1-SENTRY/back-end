@@ -34,16 +34,18 @@ def _init_firebase():
     if _firebase_app_initialized:
         return
     sa_path = settings.firebase_service_account
-    if sa_path:
-        p = Path(sa_path)
-        if not p.exists():
-            # If the configured service account file is missing, do not raise here.
-            # Fall back to public-key verification instead and log a warning.
-            print(f"Warning: Firebase service account file not found: {sa_path}. Falling back to public-key verification.")
-            return
-        cred = credentials.Certificate(str(p))
+    if sa_path and Path(sa_path).exists():
+        cred = credentials.Certificate(str(Path(sa_path)))
         firebase_admin.initialize_app(cred)
         _firebase_app_initialized = True
+    else:
+        # Initializing only with project_id is allowed for token verification
+        print(f"Warning: Firebase service account missing. Initializing with project_id={settings.firebase_project_id} for token verification.")
+        try:
+            firebase_admin.initialize_app(options={'projectId': settings.firebase_project_id})
+            _firebase_app_initialized = True
+        except ValueError:
+            pass
 
 # HTTP bearer scheme for extracting Authorization header
 bearer_scheme = HTTPBearer()

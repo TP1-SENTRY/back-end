@@ -74,18 +74,7 @@ def register_device_token(
         raise HTTPException(status_code=400, detail="No email in Firebase token")
     dt = service.register_device_token(payload, email)
     if not dt:
-        # If user does not exist yet, create a default user for this gmail account
-        db = service.db
-        user = db.query(UserModel).filter(UserModel.email == email).first()
-        if not user:
-            user = UserModel(email=email, full_name=firebase_user.get('name') or '', role=UserRole.SECURITY.value, created_at=datetime.utcnow())
-            db.add(user)
-            db.commit()
-            db.refresh(user)
-        # Retry registering the device token
-        dt = service.register_device_token(payload, email)
-        if not dt:
-            raise HTTPException(status_code=500, detail="Failed to register device token")
+        raise HTTPException(status_code=404, detail="User not found. Complete login first.")
     return dt
 
 
