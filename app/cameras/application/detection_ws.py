@@ -90,7 +90,8 @@ def get_model():
 CONF_THRESHOLD = 0.25
 
 # Alert threshold — only trigger reports/notifications above this.
-WEAPON_MIN_CONF = 0.58
+# Lowered from 0.58 to 0.35 to detect weapons earlier while keeping false positives low.
+WEAPON_MIN_CONF = 0.35
 
 # Fallback label set for the original SentryNetQ1 model.
 # When the new weapon-specific model is loaded, _model_is_weapon_specific=True
@@ -290,7 +291,7 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
 
                     # Measure inference time
                     inference_start = time.time()
-                    results = _m(img_for_model, imgsz=480, conf=CONF_THRESHOLD)[0]
+                    results = _m(img_for_model, imgsz=640, conf=CONF_THRESHOLD)[0]
                     inference_latency_ms = (time.time() - inference_start) * 1000
                     
                     for box in results.boxes:

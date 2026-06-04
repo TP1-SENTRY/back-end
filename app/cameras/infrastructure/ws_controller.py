@@ -56,7 +56,7 @@ async def detect_frame(payload: FramePayload = Body(...)):
                 img_for_model = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
             except Exception:
                 img_for_model = img
-            res = m(img_for_model, imgsz=480, conf=CONF_THRESHOLD)[0]
+            res = m(img_for_model, imgsz=640, conf=CONF_THRESHOLD)[0]
             for box in res.boxes:
                 x1, y1, x2, y2 = box.xyxy[0].tolist()
                 cls = int(box.cls[0])
