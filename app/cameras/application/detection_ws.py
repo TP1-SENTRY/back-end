@@ -5,6 +5,7 @@ import os
 import uuid
 import traceback
 import time
+import urllib.request
 from fastapi import WebSocket
 from ultralytics import YOLO
 from datetime import datetime, timedelta
@@ -17,8 +18,30 @@ from app.metrics.service import metrics_service
 
 # Model path for weapon detection (YOLOv8 best1.pt)
 MODEL_PATH = r"app/cameras/model/best1.pt"
+# Optional: set MODEL_URL env var in Railway/Docker to auto-download the model on startup
+MODEL_URL = os.environ.get("MODEL_URL", "")
 
 model = None
+
+
+def _download_model_if_needed() -> bool:
+    """Download model from MODEL_URL if file not found locally. Returns True if model is available."""
+    if os.path.exists(MODEL_PATH):
+        return True
+    if not MODEL_URL:
+        print(f"⚠ Model not found at {MODEL_PATH} and MODEL_URL is not set.")
+        print("  Set MODEL_URL env var to download the model automatically (e.g. from HuggingFace).")
+        return False
+    print(f"⬇️  Downloading model from {MODEL_URL} → {MODEL_PATH} ...")
+    try:
+        os.makedirs(os.path.dirname(MODEL_PATH), exist_ok=True)
+        urllib.request.urlretrieve(MODEL_URL, MODEL_PATH)
+        size_mb = os.path.getsize(MODEL_PATH) / 1024 / 1024
+        print(f"✔ Model downloaded successfully ({size_mb:.1f} MB)")
+        return True
+    except Exception as e:
+        print(f"❌ Failed to download model: {e}")
+        return False
 
 # Load a face detector to suppress false positives where the model fires on faces
 try:
@@ -43,8 +66,7 @@ def get_model():
 
     try:
         print("🚀 Cargando modelo YOLOv8...")
-        if not os.path.exists(MODEL_PATH):
-            print(f"⚠ Modelo no encontrado en {MODEL_PATH}. Coloca tu archivo 'best.pt' en app/cameras/model/")
+        if not _download_model_if_needed():
             return None
         print(f"📂 USANDO MODELO: {os.path.abspath(MODEL_PATH)}")
         m = YOLO(MODEL_PATH)
@@ -65,28 +87,27 @@ def get_model():
 CONF_THRESHOLD = 0.15
 
 # Minimum confidence to consider a weapon detection valid for alerts/reports
-WEAPON_MIN_CONF = 0.4
+# Model classes: {0: Grenade, 1: Knife, 2: Pistol, 3: Rifle, 4: Shotgun}
+WEAPON_MIN_CONF = 0.25  # lowered from 0.4 — model is confident in its detections
 
-# Simple keyword matcher for weapon classes; tweak to your model labels
-# Added English + common Spanish labels for robustness during testing
-WEAPON_KEYWORDS = [
-    # Model only detects 'knife' and 'gun' — restrict keywords to these two
-    "gun",
-    "knife",
-]
+# Canonical weapon labels that trigger alerts
+WEAPON_KEYWORDS = ["gun", "knife"]
 
-# Map possible model label names / synonyms to canonical labels used by the app
+# Map model class names (lowercased) → canonical label used by the app
 LABEL_MAP = {
     'gun': 'gun',
     'pistol': 'gun',
     'pistola': 'gun',
     'rifle': 'gun',
+    'shotgun': 'gun',   # model class Shotgun → gun type
+    'grenade': 'gun',   # model class Grenade → gun type
     'ak': 'gun',
     'glock': 'gun',
     'weapon': 'gun',
+    'revolver': 'gun',
     'knife': 'knife',
     'cuchillo': 'knife',
-    'revolver': 'gun',
+    'blade': 'knife',
 }
 
 
@@ -308,13 +329,27 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
                 if last is None or (now - last) > timedelta(seconds=ALERT_THROTTLE_SECONDS):
                     _last_alert_time[camera_ip] = now
                     alert_start = time.time()
-                    # save frame to uploads folder
+                    # Draw bounding boxes on a copy of the frame so the report image clearly shows the weapon
+                    frame_annotated = frame.copy()
+                    for d in detections:
+                        if (d.get('label') or '').lower() in WEAPON_KEYWORDS:
+                            try:
+                                x1, y1, x2, y2 = [int(v) for v in d.get('bbox', [0, 0, 0, 0])]
+                                cv2.rectangle(frame_annotated, (x1, y1), (x2, y2), (0, 0, 255), 2)
+                                lbl_text = f"{d.get('class', 'weapon')} {d.get('score', 0):.2f}"
+                                cv2.putText(frame_annotated, lbl_text, (x1, max(y1 - 8, 16)),
+                                            cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 255), 2)
+                            except Exception:
+                                pass
+                    _, ann_jpeg = cv2.imencode(".jpg", frame_annotated)
+                    annotated_bytes = ann_jpeg.tobytes()
+                    # save annotated frame to uploads folder
                     uploads_dir = os.path.join(os.getcwd(), "uploads")
                     os.makedirs(uploads_dir, exist_ok=True)
                     filename = f"cam_{camera_ip.replace('.', '_')}_{uuid.uuid4().hex}.jpg"
                     filepath = os.path.join(uploads_dir, filename)
                     with open(filepath, "wb") as f:
-                        f.write(frame_bytes)
+                        f.write(annotated_bytes)
                     file_url = f"/uploads/static/{filename}"
 
                     print(f"[detection_ws] Detected weapon='{detected_weapon}' -> saved frame {filepath}")

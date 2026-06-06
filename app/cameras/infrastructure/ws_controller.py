@@ -53,7 +53,7 @@ async def detect_frame(payload: FramePayload = Body(...)):
                 img_for_model = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
             except Exception:
                 img_for_model = img
-            res = m(img_for_model, imgsz=480, conf=CONF_THRESHOLD)[0]
+            res = m(img_for_model, imgsz=320, conf=CONF_THRESHOLD)[0]
             for box in res.boxes:
                 x1, y1, x2, y2 = box.xyxy[0].tolist()
                 cls = int(box.cls[0])
@@ -102,12 +102,25 @@ async def detect_frame(payload: FramePayload = Body(...)):
 
         if detected_weapon:
             try:
+                # Draw bounding boxes on a copy so the report image clearly shows the weapon
+                img_annotated = img.copy()
+                for d in detections:
+                    if (d.get('label') or '').lower() in WEAPON_KEYWORDS:
+                        try:
+                            x1, y1, x2, y2 = [int(v) for v in d.get('bbox', [0, 0, 0, 0])]
+                            cv2.rectangle(img_annotated, (x1, y1), (x2, y2), (0, 0, 255), 2)
+                            lbl_text = f"{d.get('class', 'weapon')} {d.get('score', 0):.2f}"
+                            cv2.putText(img_annotated, lbl_text, (x1, max(y1 - 8, 16)),
+                                        cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 255), 2)
+                        except Exception:
+                            pass
+                _, ann_jpeg = cv2.imencode('.jpg', img_annotated)
                 uploads_dir = os.path.join(os.getcwd(), 'uploads')
                 os.makedirs(uploads_dir, exist_ok=True)
                 filename = f"client_{(payload.camera_id or 'client')}_{uuid.uuid4().hex}.jpg"
                 filepath = os.path.join(uploads_dir, filename)
                 with open(filepath, 'wb') as f:
-                    f.write(b)
+                    f.write(ann_jpeg.tobytes())
                 file_url = f"/uploads/static/{filename}"
 
                 db = SessionLocal()
