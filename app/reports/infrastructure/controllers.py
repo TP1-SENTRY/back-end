@@ -99,6 +99,15 @@ def update_report(report_id: str, payload: ReportUpdateSchema, service: ReportSe
     return updated
 
 
+@router.delete("/all")
+def delete_all_reports(
+    current_user: dict = Depends(get_current_user_from_firebase),
+    service: ReportService = Depends(get_report_service),
+):
+    count = service.delete_all()
+    return {"deleted": count}
+
+
 @router.delete("/{report_id}")
 def delete_report(report_id: str, service: ReportService = Depends(get_report_service)):
     ok = service.delete(report_id)

@@ -53,3 +53,8 @@ class ReportService:
         self.db.delete(obj)
         self.db.commit()
         return True
+
+    def delete_all(self) -> int:
+        count = self.db.query(report_models.ReportModel).delete()
+        self.db.commit()
+        return count
