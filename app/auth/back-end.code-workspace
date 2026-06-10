@@ -5,6 +5,9 @@
 		},
 		{
 			"path": "../../../Sentry_mobile"
+		},
+		{
+			"path": "../../../training"
 		}
 	],
 	"settings": {}

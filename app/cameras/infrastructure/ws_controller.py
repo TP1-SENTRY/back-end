@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime, timedelta
 
 from app.cameras.application.detection_ws import detection_stream, get_model, CONF_THRESHOLD, canonical_label, WEAPON_KEYWORDS, WEAPON_MIN_CONF
-from app.cameras.application.detection_ws import FACE_CASCADE, _bbox_overlap
+from app.cameras.application.detection_ws import FACE_CASCADE, _bbox_overlap, _filter_by_bbox_size
 from app.core.database import SessionLocal
 from app.reports.application.services import ReportService
 from app.notifications.application.services import NotificationService
@@ -53,7 +53,7 @@ async def detect_frame(payload: FramePayload = Body(...)):
                 img_for_model = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
             except Exception:
                 img_for_model = img
-            res = m(img_for_model, imgsz=320, conf=CONF_THRESHOLD)[0]
+            res = m(img_for_model, imgsz=480, conf=CONF_THRESHOLD)[0]
             for box in res.boxes:
                 x1, y1, x2, y2 = box.xyxy[0].tolist()
                 cls = int(box.cls[0])
@@ -89,6 +89,7 @@ async def detect_frame(payload: FramePayload = Body(...)):
             print('Warning: face suppression failed on client frame:', e)
 
         h, w = img.shape[0], img.shape[1]
+        detections = _filter_by_bbox_size(detections, w, h)
 
         # If any detection is a weapon (based on canonical label AND score), create a report + notification
         detected_weapon = None

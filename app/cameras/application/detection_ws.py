@@ -82,13 +82,10 @@ def get_model():
         print("Revisa https://docs.ultralytics.com/quickstart/#ultralytics-settings para configuración y dependencias.")
         return None
 
-# Simple keyword matcher for weapon classes; tweak to your model labels
-# Confidence threshold used for inference (lower for debugging, raise for production)
-CONF_THRESHOLD = 0.15
-
-# Minimum confidence to consider a weapon detection valid for alerts/reports
-# Model classes: {0: Grenade, 1: Knife, 2: Pistol, 3: Rifle, 4: Shotgun}
-WEAPON_MIN_CONF = 0.25  # lowered from 0.4 — model is confident in its detections
+CONF_THRESHOLD = 0.35
+WEAPON_MIN_CONF = 0.45
+MIN_BBOX_AREA_RATIO = 0.002
+MAX_BBOX_AREA_RATIO = 0.85
 
 # Canonical weapon labels that trigger alerts
 WEAPON_KEYWORDS = ["gun", "knife"]
@@ -120,7 +117,6 @@ def canonical_label(name: str) -> str:
 
 
 def _bbox_overlap(a, b):
-    """Return intersection area / area(a). a and b are [x1,y1,x2,y2]"""
     ax1, ay1, ax2, ay2 = a
     bx1, by1, bx2, by2 = b
     ix1 = max(ax1, bx1)
@@ -134,6 +130,23 @@ def _bbox_overlap(a, b):
     if a_area <= 0:
         return 0.0
     return inter / a_area
+
+
+def _filter_by_bbox_size(detections: list, frame_w: int, frame_h: int) -> list:
+    frame_area = frame_w * frame_h
+    if frame_area <= 0:
+        return detections
+    filtered = []
+    for d in detections:
+        try:
+            x1, y1, x2, y2 = d.get('bbox', [0, 0, 0, 0])
+            bbox_area = max(0, x2 - x1) * max(0, y2 - y1)
+            ratio = bbox_area / frame_area
+            if MIN_BBOX_AREA_RATIO <= ratio <= MAX_BBOX_AREA_RATIO:
+                filtered.append(d)
+        except Exception:
+            filtered.append(d)
+    return filtered
 # Throttle alerts per camera (seconds)
 ALERT_THROTTLE_SECONDS = 30
 # In-memory last alert times per camera IP
@@ -234,6 +247,9 @@ async def detection_stream(websocket: WebSocket, camera_ip: str):
                     print("❌ Error during model inference:", e)
                     # disable model for this session to avoid repeated errors
                     _m = None
+
+            fh_pre, fw_pre = frame.shape[0], frame.shape[1]
+            detections = _filter_by_bbox_size(detections, fw_pre, fh_pre)
 
             # Debug logging: every 20 frames, print detection summary to help debugging
             frame_count += 1
