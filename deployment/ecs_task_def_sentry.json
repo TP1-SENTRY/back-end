@@ -1,0 +1,39 @@
+{
+  "family": "sentry-tp2-backend-task",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "2048",
+  "executionRoleArn": "REPLACE_WITH_sentry-ecs-execution-role_ARN",
+  "taskRoleArn": "REPLACE_WITH_sentry-ecs-task-role_ARN",
+  "containerDefinitions": [
+    {
+      "name": "backend",
+      "image": "041904914820.dkr.ecr.us-east-1.amazonaws.com/sentry-tp2-backend:latest",
+      "essential": true,
+      "portMappings": [
+        { "containerPort": 8000, "protocol": "tcp" }
+      ],
+      "environment": [
+        { "name": "ENV", "value": "production" },
+        { "name": "DEBUG", "value": "false" },
+        { "name": "AWS_REGION", "value": "us-east-1" },
+        { "name": "S3_BUCKET", "value": "sentry-tp2-uploads-6989822d" },
+        { "name": "CORS_ORIGINS", "value": "*" },
+        { "name": "MODEL_URL", "value": "" }
+      ],
+      "secrets": [
+        { "name": "DATABASE_URL", "valueFrom": "REPLACE_WITH_db-credentials-secret-ARN:database_url::" },
+        { "name": "SECRET_KEY", "valueFrom": "REPLACE_WITH_app-secret-ARN:secret_key::" }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/sentry-tp2-backend",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "ecs"
+        }
+      }
+    }
+  ]
+}

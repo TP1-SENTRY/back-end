@@ -23,6 +23,9 @@ checkpoints/
 *.pt
 *.pth
 *.ckpt
+# Keep the production YOLO model baked into the image (~22MB).
+# Inference loads this exact path (see detection_ws.MODEL_PATH); it is NOT tracked in git.
+!app/cameras/model/best1.pt
 .cache/
 .cache/torch/
 

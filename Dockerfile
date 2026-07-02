@@ -1,10 +1,12 @@
-# Multi-stage build to reduce image size (~1-2 GB instead of 8-10 GB)
-# Stage 1: Builder
-FROM python:3.11-slim as builder
+# Multi-stage build, CPU-only (Fargate has no GPU) to keep the image ~1.5-2 GB
+# instead of ~7 GB with the default CUDA-enabled torch wheels.
+
+# Stage 1: Builder — install everything into an isolated venv
+FROM python:3.11-slim AS builder
 
 ENV PYTHONUNBUFFERED=1
 
-# Install build dependencies (minimal set)
+# Build deps for any packages that need compilation
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
        build-essential \
@@ -13,21 +15,28 @@ RUN apt-get update \
        libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
+# Isolated virtualenv we can copy wholesale into the runtime stage
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
 WORKDIR /build
-
-# Copy requirements and install wheels
 COPY requirements.txt .
-RUN pip install --upgrade pip setuptools wheel \
-    && pip wheel --no-cache-dir --no-deps --wheel-dir /build/wheels -r requirements.txt
 
-# Stage 2: Runtime (minimal, no build tools)
+RUN pip install --upgrade pip setuptools wheel \
+    # CPU-only torch/torchvision FIRST, from the PyTorch CPU index, so that
+    # ultralytics (installed next) reuses it instead of pulling CUDA builds.
+    && pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch torchvision \
+    && pip install --no-cache-dir -r requirements.txt
+
+# Stage 2: Runtime — clean image, no build tools, just the venv + app
 FROM python:3.11-slim
 
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV YOLO_CONFIG_DIR=/tmp/Ultralytics
+ENV PATH="/opt/venv/bin:$PATH"
 
-# Install only runtime dependencies (no build tools, no CUDA)
+# Only runtime system libs needed by opencv/ffmpeg
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
        ffmpeg \
@@ -39,24 +48,18 @@ RUN apt-get update \
        libgomp1 \
     && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
+# Copy the ready-to-run virtualenv from the builder
+COPY --from=builder /opt/venv /opt/venv
+
 WORKDIR /app
 
-# Copy wheels from builder
-COPY --from=builder /build/wheels /wheels
-
-# Install from wheels (faster, no compilation in runtime)
-COPY requirements.txt .
-RUN pip install --upgrade pip setuptools \
-    && pip install --no-cache /wheels/* \
-    && rm -rf /wheels
-
-# Copy application code
+# Copy application code (model.pt is baked in via the .dockerignore exception)
 COPY . /app
 
-# Ensure uploads directory exists
+# Ensure uploads directory exists (used only when S3 is not configured)
 RUN mkdir -p /app/uploads
 
 EXPOSE 8000
 
-# Use a single Gunicorn worker to keep memory usage low on Railway
-CMD ["gunicorn", "-w", "1", "-k", "uvicorn.workers.UvicornWorker", "app.main:app", "--bind", "0.0.0.0:8000", "--timeout", "60"]
+# Single Gunicorn worker to keep memory low; longer timeout for model load
+CMD ["gunicorn", "-w", "1", "-k", "uvicorn.workers.UvicornWorker", "app.main:app", "--bind", "0.0.0.0:8000", "--timeout", "120"]
