@@ -76,3 +76,15 @@ variable "secret_key" {
   sensitive   = true
   default     = ""
 }
+
+variable "asg_min" {
+  description = "Minimum ECS tasks for auto-scaling"
+  type        = number
+  default     = 1
+}
+
+variable "asg_max" {
+  description = "Maximum ECS tasks for auto-scaling"
+  type        = number
+  default     = 3
+}

@@ -72,3 +72,18 @@ output "endpoint_url" {
   description = "Application HTTP endpoint"
   value       = "http://${aws_lb.backend.dns_name}"
 }
+
+output "monitoring_dashboard" {
+  description = "CloudWatch dashboard name"
+  value       = aws_cloudwatch_dashboard.main.dashboard_name
+}
+
+output "auto_scaling_min" {
+  description = "Auto-scaling minimum tasks"
+  value       = var.asg_min
+}
+
+output "auto_scaling_max" {
+  description = "Auto-scaling maximum tasks"
+  value       = var.asg_max
+}
