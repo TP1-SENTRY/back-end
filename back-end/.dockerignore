@@ -1,0 +1,36 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+env/
+build/
+dist/
+.git/
+*.egg-info/
+uploads/
+.DS_Store
+*.sqlite3
+*.db
+__pypackages__/
+*.log
+
+# ML / model artifacts
+weights/
+runs/
+models/
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+# Keep the production YOLO model baked into the image (~22MB).
+# Inference loads this exact path (see detection_ws.MODEL_PATH); it is NOT tracked in git.
+!app/cameras/model/best1.pt
+.cache/
+.cache/torch/
+
+# Jupyter / data
+.ipynb_checkpoints/
+data/
+datasets/
+raw_data/

@@ -1,0 +1,64 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Environments
+.venv/
+venv/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local config
+.env
+.back-end/.env
+*.log
+
+# Uploads / media (generated at runtime)
+uploads/
+!back-end/app/uploads/.gitkeep
+
+# Model files (large binary)
+*.pt
+*.pth
+*.onnx
+
+# Training data (large)
+training/datasets/
+training/runs/
+training/weights/
+
+# Mobile
+Sentry_mobile/.dart_tool/
+Sentry_mobile/.packages
+Sentry_mobile/.pub/
+Sentry_mobile/build/
+Sentry_mobile/android/.gradle/
+Sentry_mobile/android/build/
+Sentry_mobile/ios/Pods/
+Sentry_mobile/ios/.symlinks/
+
+# Node
+node_modules/
+
+# Terraform
+*.tfplan
+*.tfstate
+*.tfstate.backup
+.terraform/
+
+# Large binaries
+*.rar
+*.zip

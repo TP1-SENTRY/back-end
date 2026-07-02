@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "aws-api": {
+      "command": "C:\\Users\\Usuario\\AppData\\Roaming\\Claude\\Claude Extensions\\ant.dir.gh.awslabs.aws-api-mcp-server\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "awslabs.aws_api_mcp_server.server"],
+      "env": {
+        "AWS_REGION": "us-east-1",
+        "AWS_PROFILE": "sentry",
+        "PYTHONIOENCODING": "utf-8"
+      }
+    }
+  }
+}

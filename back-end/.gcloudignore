@@ -1,0 +1,22 @@
+# .gcloudignore: Files to exclude from Cloud deployment
+
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+env/
+.git/
+*.egg-info/
+*.sqlite3
+*.db
+.DS_Store
+*.log
+uploads/
+build/
+dist/
+deployment/
+.env
+.env.local
+.github/
+node_modules/

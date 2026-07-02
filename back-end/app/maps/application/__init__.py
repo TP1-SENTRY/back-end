@@ -1,0 +1,1 @@
+# Maps application placeholder
